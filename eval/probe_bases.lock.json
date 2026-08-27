@@ -1,19 +1,19 @@
 {
   "schema_version": "1.0.0",
   "note": "Registered identity of the three disposable probe bases. The runner COMPARES against this before every probe; a clean worktree at the wrong commit is VOID.",
-  "public_source_commit": "495f89c2f3e2921b20c41b79cddc107dcae73f4c",
+  "public_source_commit": "7b7a46d13a4f6c8e02ac22f4b5da04eedad9e22e",
   "base_dir": "/tmp/eval-probes-2026-08-27",
   "bases": {
     "production": {
-      "commit": "a70f964259ccc96e1d9992d7b27b27b418c0c85d",
+      "commit": "b20014131d7bc7b4bcd956d0eeda1e1e7170d841",
       "diff_sha256": null
     },
     "x1-baseline": {
-      "commit": "5f5aa3f521275e1cb2eb77101a354485afbb268b",
+      "commit": "b20014131d7bc7b4bcd956d0eeda1e1e7170d841",
       "diff_sha256": null
     },
     "x1-treatment": {
-      "commit": "3d226ada6669240bbdf2ba6f4aaa71377e3e9931",
+      "commit": "3f1d3e6523af3db03e2153772839d166144abe43",
       "diff_sha256": "d23c5d20db0b298461b51b4973c19d21adcb6951c771f54327f48e2fc7eb8387"
     }
   },
@@ -27,6 +27,17 @@
     "check-instructions-loaded.py": "d51f585ddc571264c04913c8524df696e66d3ba8f66beec315cd83e864596a94",
     "eval_profile.py": "f79d9cea6b9bb05657ac3addc7e89210a0b74ec7a15ad0fd156400e1942e9a87"
   },
+  "runtime_identity": {
+    "run_integration_probe_v2.sh": "7c9f5cc3a30be97a5734498677d68ed697d5b9aaf13a9b02d5ff443e56bf95d2",
+    "probe_contract.py": "193f053e3372a6007bf05da5fdb76981010906f36c9777228ee6d160de5ea7cc",
+    "probe_gate.py": "7d15a02b6bf171eb4dc258a70a6744d4e6e3eec9bf083d30861411937066e023",
+    "probe_settle.py": "3dd7d51bcc90bafeb7bf716b014245ac2ed1c8269fd65cea931a1f74678f8bdb",
+    "check-instructions-loaded.py": "d51f585ddc571264c04913c8524df696e66d3ba8f66beec315cd83e864596a94",
+    "eval_profile.py": "f79d9cea6b9bb05657ac3addc7e89210a0b74ec7a15ad0fd156400e1942e9a87",
+    "check-rule-scoping.py": "b25e720f0d55f5ef29e856d1fa3c2f4cd0e7dade040b1778fbb71b7ac2949ba4",
+    "rule_frontmatter.py": "a39f52678c3578662c80ce608117a57e8250b92a752a22b10322e6a08fa20300"
+  },
+  "settings_canonical_sha256": "8a5defa52cc6735033ae1102c1cb9735f0e2436cf5b44cf7adb6f25f2c4e7c9f",
   "claude_version": "2.1.247",
   "claude_sha256": "5086b9b64d8bb842e1f599cdd3767ab08c6b2266e462fcc5686ae4b019cca8f7"
 }
