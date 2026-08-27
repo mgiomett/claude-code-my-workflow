@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0.0",
+  "note": "Registered identity of the three disposable probe bases. The runner COMPARES against this before every probe; a clean worktree at the wrong commit is VOID.",
+  "public_source_commit": "495f89c2f3e2921b20c41b79cddc107dcae73f4c",
+  "base_dir": "/tmp/eval-probes-2026-08-27",
+  "bases": {
+    "production": {
+      "commit": "a70f964259ccc96e1d9992d7b27b27b418c0c85d",
+      "diff_sha256": null
+    },
+    "x1-baseline": {
+      "commit": "5f5aa3f521275e1cb2eb77101a354485afbb268b",
+      "diff_sha256": null
+    },
+    "x1-treatment": {
+      "commit": "3d226ada6669240bbdf2ba6f4aaa71377e3e9931",
+      "diff_sha256": "d23c5d20db0b298461b51b4973c19d21adcb6951c771f54327f48e2fc7eb8387"
+    }
+  },
+  "settings_sha256": "8a5defa52cc6735033ae1102c1cb9735f0e2436cf5b44cf7adb6f25f2c4e7c9f",
+  "profiles": {
+    "production": "71be2c23530de7ded69b8eb45c8fdac9ec002d2c74e92cffe4b0920dc5b10a49",
+    "x1-baseline": "cd8ae60221ac6eff8135b1a6a91dd38caa9395c9f3816704b142ea4d5d2fa8f1",
+    "x1-treatment": "944d0be3505f25570070004c682ba80b5cd4017ac3a066772eaccebf65f3e69c"
+  },
+  "verifier_identity": {
+    "check-instructions-loaded.py": "d51f585ddc571264c04913c8524df696e66d3ba8f66beec315cd83e864596a94",
+    "eval_profile.py": "f79d9cea6b9bb05657ac3addc7e89210a0b74ec7a15ad0fd156400e1942e9a87"
+  },
+  "claude_version": "2.1.247",
+  "claude_sha256": "5086b9b64d8bb842e1f599cdd3767ab08c6b2266e462fcc5686ae4b019cca8f7"
+}
