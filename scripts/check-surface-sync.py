@@ -50,6 +50,10 @@ SURFACES = [
     REPO / "README.md",
     REPO / "CLAUDE.md",
     REPO / "guide/workflow-guide.qmd",
+    # BOTH rendered copies. `.github/workflows/deploy.yml` renders the .qmd to
+    # guide/workflow-guide.html and then copies it to docs/. Only the docs/ copy
+    # was checked here, so a stale count could survive in guide/ unnoticed.
+    REPO / "guide/workflow-guide.html",
     REPO / "docs/workflow-guide.html",
     REPO / "docs/index.html",
     REPO / "templates/skill-template.md",

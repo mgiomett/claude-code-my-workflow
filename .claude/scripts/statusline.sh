@@ -23,11 +23,28 @@ except Exception:
 print(d.get('permission_mode', '?'))
 print((d.get('model') or {}).get('display_name', '?'))
 print((d.get('workspace') or {}).get('current_dir', '.'))
-" 2>/dev/null || printf '?\n?\n\n')"
+# Context %: the harness's own figure. Contract = finite real in [0, 100].
+# Anything else prints empty and the badge is omitted rather than inventing
+# or clamping a number. bool is an int subclass, so it must be rejected first.
+cw = d.get('context_window')
+pct = cw.get('used_percentage') if isinstance(cw, dict) else None
+out = ''
+if isinstance(pct, bool):
+    pass
+elif isinstance(pct, (int, float)) or (isinstance(pct, str) and pct.strip()):
+    try:
+        v = float(pct)
+    except (TypeError, ValueError):
+        v = None
+    if v is not None and v == v and v not in (float('inf'), float('-inf')) and 0 <= v <= 100:
+        out = str(int(v))
+print(out)
+" 2>/dev/null || printf '?\n?\n\n\n')"
 
 mode="$(printf '%s' "$parsed" | sed -n '1p')"
 model="$(printf '%s' "$parsed" | sed -n '2p')"
 cwd="$(printf '%s' "$parsed" | sed -n '3p')"
+ctxpct="$(printf '%s' "$parsed" | sed -n '4p')"
 [ -n "$mode" ] || mode="?"
 [ -n "$model" ] || model="?"
 [ -n "$cwd" ] && [ "$cwd" != "." ] || cwd="$(pwd)"
@@ -61,19 +78,14 @@ if [ -n "$latest_plan" ]; then
     fi
 fi
 
-# Context % — best-effort, persisted by context-monitor.py under the
-# session dir keyed by md5(project_dir)[:8].
+# Context % — read straight from the status-line JSON above. Claude Code
+# computes `context_window.used_percentage` as
+#   (input_tokens + cache_creation_input_tokens + cache_read_input_tokens)
+#   / context_window_size
+# It is null before the first API call and again after /compact until the next
+# one, in which case $ctxpct is empty and the badge is simply omitted.
 ctx=""
-# Mirror context-monitor.py's get_session_dir() EXACTLY: CLAUDE_PROJECT_DIR set →
-# hash it; unset/empty → the writer falls back to sessions/default/, so do the same
-# (hashing the git toplevel here would point at the wrong folder on that path).
-if [ -n "${CLAUDE_PROJECT_DIR:-}" ]; then
-    hash="$(printf '%s' "$CLAUDE_PROJECT_DIR" | python3 -c 'import sys,hashlib; print(hashlib.md5(sys.stdin.read().encode()).hexdigest()[:8])' 2>/dev/null)"
-else
-    hash="default"
-fi
-pct_file="$HOME/.claude/sessions/${hash}/context-pct.txt"
-[ -f "$pct_file" ] && ctx="ctx $(cat "$pct_file" 2>/dev/null)%"
+[ -n "$ctxpct" ] && ctx="ctx ${ctxpct}%"
 set -e
 
 line="$mode_badge  $model"

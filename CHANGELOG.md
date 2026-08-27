@@ -6,6 +6,64 @@ If you have forked this template, see the **Upgrading** section at the bottom fo
 
 ---
 
+## Unreleased
+
+### Removed — `context-monitor.py` retired (R6)
+
+- **The hook is deleted, not recalibrated.** It estimated context usage as
+  `transcript_bytes / 4` against a 1 M window. Measured against ground truth on
+  48 frozen session transcripts, that estimate was wrong by **0.49× to 21.13×**:
+  at the five real `compact_boundary` events it overshot `preTokens` by 56–85 %,
+  and on an image-heavy session it read 518 % of the window while actual peak
+  occupancy was 24 %. Transcript bytes are not live context occupancy — they
+  include every tool result ever written plus base64 media, and exclude the
+  ~45 K tokens of system prompt, tools, skills and memory files that never
+  appear in the transcript at all.
+- **Its warning state was latched permanently.** The cache key was
+  `md5(CLAUDE_PROJECT_DIR)[:8]` — no session id — so the cache was shared by
+  every session in a project, and nothing reset it: not `SessionStart`, not
+  `PreCompact`, not `compact_boundary`. Once `shown_warn_80` and
+  `shown_warn_90` flipped true they stayed true, and the hook fell silent for
+  the lifetime of the file.
+- Existing files under `~/.claude/sessions/` are **left in place**. They are now
+  orphaned and inert; remove them by hand if you want to.
+
+### Changed — status line reads the harness's own figure
+
+- `.claude/scripts/statusline.sh` now reads `context_window.used_percentage`
+  from the JSON Claude Code pipes it, replacing the byte-derived estimate and
+  the `context-pct.txt` sidecar. Claude Code computes it as
+  `(input_tokens + cache_creation_input_tokens + cache_read_input_tokens) /
+  context_window_size` — exact, free, and already being handed to the script.
+- Contract: display only a **finite real in [0, 100]**. `0` displays (it is a
+  real reading). `null` — documented before the first API call and again after
+  `/compact` — omits the badge rather than showing a stale number. Booleans are
+  rejected *before* the numeric branch, since `bool` is an `int` subclass and
+  `true` would otherwise render as `ctx 1%`. NaN, ±Inf, negatives, >100 and
+  non-numeric strings all omit the badge instead of being clamped.
+- New `scripts/test_statusline.sh` — 22 contract cases, each run under a
+  throwaway `HOME` and `CLAUDE_CONFIG_DIR`, asserting exit 0, correct badge
+  presence, and that nothing is written into either directory.
+
+### Changed — `/context-status` no longer estimates
+
+- Rewritten to report only what is verifiable from disk: active plan and status,
+  session-log freshness, hook wiring, auto-memory headroom against the 200-line
+  / 25,000-byte load limits, and Git state.
+- It no longer claims a context percentage or auto-compaction proximity. A skill
+  cannot render the status line and cannot invoke `/context` — that is a command
+  the user types. The skill now says so and points at both.
+
+### Fixed — the second rendered guide was unchecked
+
+- `check-surface-sync.py` scanned `docs/workflow-guide.html` but not
+  `guide/workflow-guide.html`, so a stale count could survive in the guide/
+  copy indefinitely. Both are now in `SURFACES`.
+- Hook count 6 → 5 across README, the guide source and both rendered copies.
+  Guide section "Context Monitoring" renamed "Context Usage Readout".
+
+---
+
 ## v2.1.0 — 2026-06-10
 
 A **currency + citability release**, driven by a 48-agent web-verified audit ("is this actually up to date and the best for economists, today?"). The architecture audit came back clean — the fixes are facts, not structure.

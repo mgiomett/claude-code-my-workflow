@@ -1112,7 +1112,7 @@ The first four layers are your safety net. Anything written to disk survives ind
 
 The session log reminder above is one example of a broader pattern: using **hooks** to enforce rules that Claude might otherwise forget during long sessions. Rules live in context and can be compressed away. Hooks live in `.claude/settings.json` and fire every time, regardless of context state.
 
-The template includes 6 hooks for logging, notifications, and context survival (plus a real git pre-commit hook, `.githooks/pre-commit`, installed via `./scripts/install-hooks.sh`). Git-safety and resource guardrails now live in the machine-wide [`research-guardrails`](../plugins/research-guardrails/) plugin instead, installed once via `./scripts/link-plugin.sh`:
+The template includes 5 hooks for logging, notifications, and context survival (plus a real git pre-commit hook, `.githooks/pre-commit`, installed via `./scripts/install-hooks.sh`). Git-safety and resource guardrails now live in the machine-wide [`research-guardrails`](../plugins/research-guardrails/) plugin instead, installed once via `./scripts/link-plugin.sh`:
 
 | Hook | Event | What It Does |
 |------|-------|-------------|
@@ -1120,7 +1120,6 @@ The template includes 6 hooks for logging, notifications, and context survival (
 | Desktop notification | `Notification` | Desktop alert when Claude needs attention (macOS/Linux) |
 | Context state capture | `PreCompact` | Saves plan state before auto-compaction |
 | Context restoration | `SessionStart[compact|resume]` | Restores context after compaction or resume |
-| Context monitor | `PostToolUse[Bash|Task]` | Progressive warnings at 40%/55%/65%/80%/90% context |
 | Git guardrails | `PreToolUse[Bash]` | Blocks destructive git (`reset --hard`, `clean -f`, `push --force`, `add -A`) |
 | Claim reconcile | `PostToolUse[Edit|Write]` | Flags stale numeric claims when analysis scripts change |
 
@@ -1177,92 +1176,9 @@ Session running → context fills up → PreCompact fires
 | Recent decisions | Session cache | Last 3 decision-like entries from session log |
 | Compaction note | Session log | Timestamp marker for reference |
 
-#### Context Monitoring
+#### Context Usage Readout
 
-The `context-monitor.py` hook tracks approximate context usage and provides progressive warnings:
-
-| Threshold | Message | Purpose |
-|-----------|---------|---------|
-| 40%, 55%, 65% | Suggest `/learn` | Capture non-obvious discoveries before compaction |
-| 80% | Info message | Auto-compact approaching, no rush |
-| 90% | Caution | Complete current task with full quality |
-
-Use `/context-status` to check current session health at any time.
-
-Note: the monitor uses tool call count as a proxy for context usage, so warnings may appear earlier or later than actual compaction.
-
-#### Recovery After Compaction
-
-If compaction happens mid-task, Claude will automatically see:
-
-1. **Restoration message** --- what plan was active, what task was in progress
-2. **Recovery actions** --- read the plan, check git status, continue
-
-You can also manually point Claude to the right context:
-
-> "We just had compaction. Read `quality_reports/plans/2026-02-06_translate-lecture5.md` and continue from where we left off."
-
-#### Distil before compaction: `/compress-session` (v1.9.0)
-
-Auto-compaction is *lossy* — it keeps recent turns and drops earlier ones, with no preservation of *what was decided* mid-session. For long pipelines (long debug sessions, multi-decision refactors, end-of-working-day handoffs), `/compress-session` is the **distil-not-truncate** alternative: structured note with Active state, Decisions made, Files touched, Open questions, Next actions, and explicitly **Discarded as noise** (failed hypotheses that should NOT carry forward).
-
-`/compress-session` and `/checkpoint` are companions, not substitutes:
-
-| | `/checkpoint` | `/compress-session` |
-|---|---|---|
-| **When** | Natural stop-points (end of day, model switch, collaborator handoff) | Forced compression (long pipeline, accumulated noise, approaching auto-compact) |
-| **What's preserved** | Active plan, decisions, file pointers, next actions | Same, plus explicit "discarded as noise" line |
-| **Output** | `quality_reports/checkpoints/` | `quality_reports/session_logs/YYYY-MM-DD_compression_<slug>.md` |
-| **`[LEARN]` proposals** | Optional | Always proposes (distillation is when lessons surface) |
-
-The "Discarded as noise" section is the novel contribution: failed hypotheses and dead-end debugging paths are listed explicitly so they do NOT ghost-haunt future sessions. This defends against [Drew Breunig's "context poisoning"](https://www.dbreunig.com/2025/06/22/how-contexts-fail-and-how-to-fix-them.html) failure mode — hallucinated or wrong content from early turns getting quoted by later turns.
-
-::: {.callout-note}
-## 2026 Feature Coverage
-
-Now that you understand the building blocks, here's what's new: Claude Code has added [effort levels](#sec-effort) for cost control, [expanded hook events](#hooks---automated-enforcement), [skill frontmatter fields](#skill-frontmatter) for fine-grained skill configuration, [permission modes](#settings---permissions-and-hooks) for controlling Claude's autonomy, [advanced agent configuration](#sec-agent-config), plugins, `/batch` for parallel refactoring, and headless CLI mode. Each is covered in its respective section above.
-:::
-
----
-
-# Workflow Patterns {#sec-patterns}
-
-The first two patterns are **meta-patterns** --- they govern how every task flows. Learn these first, then the specific workflows make more sense.
-
-## Pattern 1: Plan-First Development {#pattern-1-plan-first-development}
-
-The plan-first pattern ensures that non-trivial tasks begin with thinking, not typing.
-
-### Why Planning Matters
-
-The most common failure mode in AI-assisted development is not bad code --- it is solving the wrong problem, or solving the right problem in a fragile order. Plan-first development forces an explicit design step before any file is touched. Plans are saved to `quality_reports/plans/` on disk, so they survive [context compaction](#context-survival-system-advanced).
-
-Without a plan:
-
-- Claude starts editing immediately, discovers a dependency on slide 3 that changes the approach, and has to undo work
-- Context compression discards the reasoning behind a design choice, and Claude makes a contradictory decision later
-- The user and Claude have different mental models of what "done" looks like
-
-With a plan:
-
-- The approach is agreed upon before any edits happen
-- The plan is saved to disk, so it survives compression and session boundaries
-- Implementation has a checklist to follow, reducing drift
-
-### The Protocol
-
-```
-Non-trivial task arrives
-  |
-  +-- Step 1: Claude enters plan mode (automatic, or say "plan this first")
-  +-- Step 2: Draft plan (approach, files, verification)
-  +-- Step 3: Save to quality_reports/plans/YYYY-MM-DD_description.md
-  +-- Step 4: Present plan to user
-  +-- Step 5: User approves (or revises)
-  +-- Step 6: Save initial session log (capture context while fresh)
-  +-- Step 7: Orchestrator takes over (see Pattern 2)
-  +-- Step 8: Update session log + plan status to COMPLETED
-```
+The status line shows live context usage. Claude Code pipes `context_window.used_percentage` to the status-line command on every render; `.claude/scripts/statusline.sh` reads it directly. For the full per-category breakdown, type `/context`.
 
 ### Context Preservation
 
@@ -2766,7 +2682,6 @@ Claude Code supports **plugins** --- bundled collections of skills, agents, hook
 | Desktop notification | Notification (command) | `.claude/hooks/notify.sh` |
 | Context state capture | PreCompact (command) | `.claude/hooks/pre-compact.py` — DRAFT-block default is ON |
 | Context restoration | SessionStart[compact\|resume] (command) | `.claude/hooks/post-compact-restore.py` |
-| Context monitor | PostToolUse[Bash\|Task] (command) | `.claude/hooks/context-monitor.py` |
 | Git guardrails | PreToolUse (command) | `plugins/research-guardrails/hooks/git-guardrails.py` — machine-wide via `./scripts/link-plugin.sh`; blocks destructive git and download-piped-to-shell, prompts on recursive delete |
 | Claim reconcile | PostToolUse (command) | `.claude/hooks/claim-reconcile.py` — flags stale numeric claims when scripts change |
 

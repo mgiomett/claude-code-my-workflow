@@ -1,74 +1,99 @@
 ---
 name: context-status
 description: |
-  Show current context status and session health.
-  Use to check how much context has been used, whether auto-compact is
-  approaching, and what state will be preserved.
+  Show disk-observable session health: active plan, session log freshness,
+  hook wiring, auto-memory headroom, and Git state.
+  Does NOT report context-window usage — see the status line, or type /context.
 author: Claude Code Academic Workflow
-version: 1.0.0
+version: 2.0.0
 allowed-tools: ["Read", "Bash", "Glob"]
 ---
 
-# /context-status — Check Session Health
+# /context-status — Session Health
 
-Show the current session status including context usage estimate, active plan,
-and preservation state.
+Report what can be verified from disk. **This skill cannot read context-window
+usage and must not estimate it.**
 
-## What This Skill Shows
+## Why no context percentage
 
-1. **Context usage estimate** — Approximate % of context window used
-2. **Active plan** — Current plan file and status
-3. **Session log** — Most recent session log
-4. **Preservation state** — What will survive compaction
+Claude Code computes usage as
+`(input_tokens + cache_creation_input_tokens + cache_read_input_tokens) / context_window_size`
+and exposes it as `context_window.used_percentage` in the JSON it pipes to the
+**status line**, and in the **`/context`** command's own output. Neither is
+reachable from inside a skill: a skill cannot render the status line, and
+`/context` is a slash command the *user* types — a skill cannot invoke it.
+
+The previous version of this skill read a `context-monitor.py` cache that
+estimated usage from transcript file size. That estimate was wrong by between
+0.5× and 21× against the real figure, and the hook that wrote it has been
+retired. Reporting an estimate that far off is worse than reporting nothing.
 
 ## Workflow
 
-### Step 1: Check Context Monitor Cache
-
-Read the context monitor cache to get the current estimate:
+### Step 1 — Active plan
 
 ```bash
-cat ~/.claude/sessions/*/context-monitor-cache.json 2>/dev/null | head -20
+ls -t quality_reports/plans/*.md 2>/dev/null | head -3
 ```
 
-### Step 2: Find Active Plan
+Read the newest; extract status (DRAFT / APPROVED / COMPLETED) and the first
+unchecked task.
 
-```bash
-ls -lt quality_reports/plans/*.md 2>/dev/null | head -3
-```
-
-### Step 3: Find Session Log
+### Step 2 — Session log freshness
 
 ```bash
 ls -lt quality_reports/session_logs/*.md 2>/dev/null | head -1
 ```
 
-### Step 4: Report Status
+Report the filename and how long ago it was modified. `session-logging.md` asks
+for updates within ~10 minutes of a decision; flag anything older than an hour
+in an active session.
 
-Format the output:
+### Step 3 — Hook wiring
+
+Read `.claude/settings.json` and report which of these are configured:
+`PreCompact`, `SessionStart[compact|resume]`, `Stop`, `PostToolUse`,
+`Notification`. Name any that are missing.
+
+### Step 4 — Auto-memory headroom
+
+```bash
+wc -lc ~/.claude/projects/*/memory/MEMORY.md 2>/dev/null
+```
+
+Claude Code loads only the **first 200 lines or first 25,000 bytes** of the
+auto-memory index, whichever comes first. Report the current figures against
+both limits and warn when either is above 80 %. Content past the limit is
+silently dropped at load.
+
+### Step 5 — Git state
+
+```bash
+git branch --show-current
+git status --porcelain | wc -l
+git log --oneline -5
+```
+
+### Step 6 — Report
 
 ```
-📊 Session Status
-─────────────────────────────────
-Context Usage:  ~XX% (estimated)
-Auto-compact:   [approaching | not imminent]
+Session Health
+──────────────────────────────────────────────
+Plan          <file>  [DRAFT|APPROVED|COMPLETED]
+              next: <first unchecked task | none>
+Session log   <file>  (modified <N> minutes ago)
+Hooks         PreCompact <ok|MISSING>  SessionStart <ok|MISSING>
+              Stop <ok|MISSING>  PostToolUse <ok|MISSING>
+Auto-memory   <L> / 200 lines, <B> / 25,000 bytes  [<pct>% of the load limit]
+Git           <branch>, <N> uncommitted, HEAD <sha> <subject>
 
-📋 Active Plan
-File:   quality_reports/plans/YYYY-MM-DD_description.md
-Status: [draft | approved | in_progress | completed]
-Task:   [current unchecked task or "none"]
-
-📝 Session Log
-File:   quality_reports/session_logs/YYYY-MM-DD_description.md
-
-✓ Preservation Check
-  • Pre-compact hook: [configured | missing]
-  • Post-compact restore: [configured | missing]
-  • Session state will be saved before compaction
+Context usage is not shown here and cannot be read by a skill.
+The status line shows it live; type /context yourself for the full breakdown.
 ```
 
 ## Notes
 
-- Context % is an estimate based on tool call count
-- Actual compaction is triggered by Claude Code automatically
-- All important state is saved to disk (plans, logs, MEMORY.md)
+- Every figure above comes from disk or from `git`. Nothing is estimated.
+- Compaction proximity is **not** reported: it depends on live context, which
+  this skill cannot see. Do not infer it from session length or log size.
+- If you want a persistent readout, the status line already carries it.
