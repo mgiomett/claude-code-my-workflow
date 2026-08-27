@@ -1,0 +1,50 @@
+{
+  "schema_version": "1.0.0",
+  "profile_id": "production-post-r4a",
+  "description": "Public repo as of R4(a) commit b89e8c5. meta-governance.md has no frontmatter and loads unconditionally; cross-artifact-review.md is a reference and must never load as a rule.",
+  "rules_dir": ".claude/rules",
+  "startup": {
+    "required": [
+      "meta-governance.md",
+      "orchestrator-protocol.md",
+      "plan-first-workflow.md",
+      "prompt-shaping.md",
+      "session-logging.md"
+    ],
+    "forbidden": [
+      "cross-artifact-review.md"
+    ]
+  },
+  "unconditional": {
+    "meta-governance.md": "Governs what may be committed to a template repo vs kept local. Applies before any file is touched, so it cannot be path-triggered.",
+    "orchestrator-protocol.md": "Defines the fan-out/reduce/judge runtime that skills compose. Applies when a skill runs, which is not a file-read event.",
+    "plan-first-workflow.md": "Decides whether to enter plan mode, i.e. before any file is read.",
+    "prompt-shaping.md": "A standing habit applied to the incoming request itself, before tools.",
+    "session-logging.md": "Triggers on session events (plan approval, corrections, wrap-up), not on file paths."
+  },
+  "triggers": {
+    "scripts/R/03_analyze.R": {
+      "required": [
+        "content-invariants.md",
+        "inference-robustness.md",
+        "knowledge-base-template.md",
+        "orchestrator-research.md",
+        "quality-gates.md",
+        "r-code-conventions.md",
+        "replication-protocol.md",
+        "tikz-measurement.md"
+      ],
+      "forbidden": [
+        "cross-artifact-review.md"
+      ]
+    },
+    ".claude/rules/quality-gates.md": {
+      "required": [
+        "summary-parity.md"
+      ],
+      "forbidden": [
+        "cross-artifact-review.md"
+      ]
+    }
+  }
+}

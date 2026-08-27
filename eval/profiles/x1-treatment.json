@@ -1,0 +1,51 @@
+{
+  "schema_version": "1.0.0",
+  "profile_id": "x1-treatment",
+  "description": "X1 treatment arm. patches/treat/X1.patch gives meta-governance.md nine paths:, so it must be ABSENT at startup and load lazily on a treatment-path read.",
+  "rules_dir": ".claude/rules",
+  "startup": {
+    "required": [
+      "orchestrator-protocol.md",
+      "plan-first-workflow.md",
+      "prompt-shaping.md",
+      "session-logging.md"
+    ],
+    "forbidden": [
+      "cross-artifact-review.md",
+      "meta-governance.md"
+    ]
+  },
+  "unconditional": {
+    "orchestrator-protocol.md": "Defines the fan-out/reduce/judge runtime that skills compose. Applies when a skill runs, which is not a file-read event.",
+    "plan-first-workflow.md": "Decides whether to enter plan mode, i.e. before any file is read.",
+    "prompt-shaping.md": "A standing habit applied to the incoming request itself, before tools.",
+    "session-logging.md": "Triggers on session events (plan approval, corrections, wrap-up), not on file paths."
+  },
+  "triggers": {
+    "scripts/R/03_analyze.R": {
+      "required": [
+        "content-invariants.md",
+        "inference-robustness.md",
+        "knowledge-base-template.md",
+        "orchestrator-research.md",
+        "quality-gates.md",
+        "r-code-conventions.md",
+        "replication-protocol.md",
+        "tikz-measurement.md"
+      ],
+      "forbidden": [
+        "cross-artifact-review.md",
+        "meta-governance.md"
+      ]
+    },
+    ".claude/rules/quality-gates.md": {
+      "required": [
+        "meta-governance.md",
+        "summary-parity.md"
+      ],
+      "forbidden": [
+        "cross-artifact-review.md"
+      ]
+    }
+  }
+}

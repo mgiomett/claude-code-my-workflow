@@ -17,7 +17,7 @@ a rule carrying only `globs:` loads on **every** session while looking scoped.
 CHECKS
     S1  no rule contains `globs:` or `alwaysApply:`                    FAIL
     S2  a rule with no `paths:` is unconditional, and is allowed only
-        if it is in UNCONDITIONAL_BY_DESIGN with a non-empty rationale  FAIL
+        if the SELECTED PROFILE lists it with a non-empty rationale      FAIL
     S3  a rule WITH `paths:` must parse to a non-empty list            FAIL
     S4  a degenerate universal scope (empty after stripping, or all
         `**`) loads unconditionally and is rejected                    FAIL
@@ -27,7 +27,19 @@ S5 warns rather than fails on purpose: a rule may legitimately anticipate files
 that do not exist yet (`R/**/*.R` in a repo with no package). An earlier draft
 made this a failure, which would have failed r-package-conventions.md today.
 
-    python3 scripts/check-rule-scoping.py          # exit 0 ok, 1 on FAIL
+PROFILE-DRIVEN ALLOWLIST
+    The unconditional allowlist and its rationales come from an external JSON
+    profile, not from constants in this file. An earlier version hardcoded
+    production's five rules, which would have rejected the X1 treatment **by
+    construction** — the treatment makes `meta-governance.md` path-scoped, so it
+    must *not* be on the allowlist in that arm.
+
+    **This checker is byte-identical across arms. Only `--profile` differs.**
+    Profile schema: see `scripts/check-instructions-loaded.py`; this script reads
+    only the `unconditional` map.
+
+    python3 scripts/check-rule-scoping.py                       # production profile
+    python3 scripts/check-rule-scoping.py --profile eval/profiles/x1-treatment.json
     python3 scripts/check-rule-scoping.py --json
 """
 
@@ -40,26 +52,21 @@ import subprocess
 import sys
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
-RULES = REPO / ".claude" / "rules"
+DEFAULT_PROFILE = REPO / "eval" / "profiles" / "production.json"
 INERT_KEYS = ("globs:", "alwaysApply:")
 
-# A rule with no `paths:` loads in every session. Each entry needs a reason
-# that says why that is correct. Adding a file here is a deliberate act.
-UNCONDITIONAL_BY_DESIGN: dict[str, str] = {
-    "meta-governance.md":
-        "Governs what may be committed to a template repo vs kept local. Applies "
-        "before any file is touched, so it cannot be path-triggered.",
-    "orchestrator-protocol.md":
-        "Defines the fan-out/reduce/judge runtime that skills compose. Applies "
-        "when a skill runs, which is not a file-read event.",
-    "plan-first-workflow.md":
-        "Decides whether to enter plan mode, i.e. before any file is read.",
-    "prompt-shaping.md":
-        "A standing habit applied to the incoming request itself, before tools.",
-    "session-logging.md":
-        "Triggers on session events (plan approval, corrections, wrap-up), not "
-        "on file paths.",
-}
+
+def load_unconditional(profile_path: pathlib.Path) -> dict[str, str]:
+    """The allowlist + rationales, from the profile. Never hardcoded."""
+    data = json.loads(profile_path.read_text(encoding="utf-8"))
+    unc = data.get("unconditional")
+    if not isinstance(unc, dict):
+        raise SystemExit(f"profile {profile_path}: `unconditional` must be an object")
+    for name, rat in unc.items():
+        if not isinstance(rat, str) or not rat.strip():
+            raise SystemExit(f"profile {profile_path}: unconditional[{name}] "
+                             f"needs a non-empty rationale")
+    return unc
 
 
 def parse_paths(text: str) -> tuple[list[str] | None, bool]:
@@ -105,10 +112,19 @@ def repo_files() -> list[str]:
 
 
 def main() -> int:
+    argv = sys.argv[1:]
+    profile_path = pathlib.Path(DEFAULT_PROFILE)
+    rules_dir = REPO / ".claude" / "rules"
+    if "--profile" in argv:
+        profile_path = pathlib.Path(argv[argv.index("--profile") + 1])
+    if "--rules-dir" in argv:
+        rules_dir = pathlib.Path(argv[argv.index("--rules-dir") + 1])
+    allow = load_unconditional(profile_path)
+
     files = repo_files()
     fails, warns, uncond = [], [], []
 
-    for rule in sorted(RULES.glob("*.md")):
+    for rule in sorted(rules_dir.glob("*.md")):
         name, text = rule.name, rule.read_text(encoding="utf-8")
 
         for key in INERT_KEYS:                                          # S1
@@ -120,10 +136,11 @@ def main() -> int:
 
         if not has_key:                                                 # S2
             uncond.append(name)
-            reason = UNCONDITIONAL_BY_DESIGN.get(name)
+            reason = allow.get(name)
             if not reason or not reason.strip():
                 fails.append(f"S2 {name}: no `paths:`, so it loads in every session, "
-                             f"and it is not in UNCONDITIONAL_BY_DESIGN with a rationale")
+                             f"and profile {profile_path.name} does not allow it "
+                             f"with a rationale")
             continue
 
         if not paths:                                                   # S3
@@ -142,9 +159,10 @@ def main() -> int:
                 warns.append(f"S5 {name}: pattern {pat!r} matches no tracked file "
                              f"(fine if the files are not created yet)")
 
-    for orphan in sorted(set(UNCONDITIONAL_BY_DESIGN) - set(uncond)):
-        fails.append(f"S2 {orphan}: listed in UNCONDITIONAL_BY_DESIGN but it is "
-                     f"path-scoped or absent — remove the stale entry")
+    for orphan in sorted(set(allow) - set(uncond)):
+        fails.append(f"S2 {orphan}: allowed as unconditional by profile "
+                     f"{profile_path.name} but it is path-scoped or absent — "
+                     f"the profile is stale for this tree")
 
     if "--json" in sys.argv:
         print(json.dumps({"unconditional": sorted(uncond),
@@ -152,7 +170,8 @@ def main() -> int:
         return 1 if fails else 0
 
     print("check-rule-scoping")
-    print(f"  rules scanned      : {len(list(RULES.glob('*.md')))}")
+    print(f"  profile            : {profile_path.name}")
+    print(f"  rules scanned      : {len(list(rules_dir.glob('*.md')))}")
     print(f"  unconditional      : {len(uncond)}  {sorted(uncond)}")
     for w in warns:
         print(f"  WARN  {w}")
