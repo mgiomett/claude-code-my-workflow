@@ -1,0 +1,14 @@
+{
+  "schema_version": "1.0.0",
+  "note": "Registered execution pin for the live integration probes. v4 pinned Claude Code 2.1.239; the binary updated to 2.1.247 outside the probe process, which is why the 2026-08-27 production run is VOID. Execution is re-pinned here by the dated execution amendment to v4. The runner verifies version AND sha256 immediately before and after every probe; any mismatch is Void.",
+  "claude_version": "2.1.247 (Claude Code)",
+  "claude_version_number": "2.1.247",
+  "path_on_path": "/Users/marco/.local/bin/claude",
+  "resolved_executable": "/Users/marco/.local/share/claude/versions/2.1.247",
+  "resolved_is_versioned_path": true,
+  "resolved_note": "`claude` on PATH is a symlink into ~/.local/share/claude/versions/<version>; the resolved path therefore changes on every update, which is how the drift went unnoticed. Identity is asserted on version + sha256, not on the path.",
+  "bytes": 233073008,
+  "sha256": "5086b9b64d8bb842e1f599cdd3767ab08c6b2266e462fcc5686ae4b019cca8f7",
+  "model_pin": "claude-opus-5",
+  "effort_pin": "high"
+}
