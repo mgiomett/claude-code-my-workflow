@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "note": "Registered identity of the three disposable probe bases. The runner COMPARES against this before every probe; a clean worktree at the wrong commit is VOID.",
-  "public_source_commit": "7b7a46d13a4f6c8e02ac22f4b5da04eedad9e22e",
+  "public_source_commit": "d03993703a50bdc40a2f9fc640ea451359789186",
   "base_dir": "/tmp/eval-probes-2026-08-27",
   "bases": {
     "production": {
@@ -29,7 +29,7 @@
   },
   "runtime_identity": {
     "run_integration_probe_v2.sh": "7c9f5cc3a30be97a5734498677d68ed697d5b9aaf13a9b02d5ff443e56bf95d2",
-    "probe_contract.py": "193f053e3372a6007bf05da5fdb76981010906f36c9777228ee6d160de5ea7cc",
+    "probe_contract.py": "be4b5c2195a98fb271752d5f680cc73b6d79cdba3cb7210417fe8ef4ae38cc25",
     "probe_gate.py": "7d15a02b6bf171eb4dc258a70a6744d4e6e3eec9bf083d30861411937066e023",
     "probe_settle.py": "3dd7d51bcc90bafeb7bf716b014245ac2ed1c8269fd65cea931a1f74678f8bdb",
     "check-instructions-loaded.py": "d51f585ddc571264c04913c8524df696e66d3ba8f66beec315cd83e864596a94",
