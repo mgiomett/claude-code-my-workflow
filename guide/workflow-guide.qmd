@@ -482,7 +482,7 @@ The defences in this template all assume **model quality drifts**:
 
 - **`/verify-claims`** with the Chain-of-Verification forked-verifier (the verifier cannot self-confirm even if the orchestrator's checkpoint regressed).
 - **`/audit-reproducibility`** with `passport.yaml` (numeric claims are anchored to specific script output values, not to the model's recall of the values).
-- **The cross-artifact review rule** (a paper's claims are checked against the code that produced them, not against the model's intuition about whether they're "plausible").
+- **The cross-artifact review protocol** (a paper's claims are checked against the code that produced them, not against the model's intuition about whether they're "plausible").
 - **HIGH-WARN gate-refuse on `/commit`** (Pass 3A I) — a fabricated citation or numerical contradiction blocks the commit even if the model "feels confident."
 
 Anthropic's post is also a useful reminder that running `/review-paper --variance N` (Pass 2C E) is the empirical answer to "should I trust this output?" — a single point estimate of model quality on a single task hides variance that the template's adversarial-review patterns surface.
@@ -1179,6 +1179,80 @@ Session running → context fills up → PreCompact fires
 #### Context Usage Readout
 
 The status line shows live context usage. Claude Code pipes `context_window.used_percentage` to the status-line command on every render; `.claude/scripts/statusline.sh` reads it directly. For the full per-category breakdown, type `/context`.
+
+#### Recovery After Compaction
+
+If compaction happens mid-task, Claude will automatically see:
+
+1. **Restoration message** --- what plan was active, what task was in progress
+2. **Recovery actions** --- read the plan, check git status, continue
+
+You can also manually point Claude to the right context:
+
+> "We just had compaction. Read `quality_reports/plans/2026-02-06_translate-lecture5.md` and continue from where we left off."
+
+#### Distil before compaction: `/compress-session` (v1.9.0)
+
+Auto-compaction is *lossy* — it keeps recent turns and drops earlier ones, with no preservation of *what was decided* mid-session. For long pipelines (long debug sessions, multi-decision refactors, end-of-working-day handoffs), `/compress-session` is the **distil-not-truncate** alternative: structured note with Active state, Decisions made, Files touched, Open questions, Next actions, and explicitly **Discarded as noise** (failed hypotheses that should NOT carry forward).
+
+`/compress-session` and `/checkpoint` are companions, not substitutes:
+
+| | `/checkpoint` | `/compress-session` |
+|---|---|---|
+| **When** | Natural stop-points (end of day, model switch, collaborator handoff) | Forced compression (long pipeline, accumulated noise, approaching auto-compact) |
+| **What's preserved** | Active plan, decisions, file pointers, next actions | Same, plus explicit "discarded as noise" line |
+| **Output** | `quality_reports/checkpoints/` | `quality_reports/session_logs/YYYY-MM-DD_compression_<slug>.md` |
+| **`[LEARN]` proposals** | Optional | Always proposes (distillation is when lessons surface) |
+
+The "Discarded as noise" section is the novel contribution: failed hypotheses and dead-end debugging paths are listed explicitly so they do NOT ghost-haunt future sessions. This defends against [Drew Breunig's "context poisoning"](https://www.dbreunig.com/2025/06/22/how-contexts-fail-and-how-to-fix-them.html) failure mode — hallucinated or wrong content from early turns getting quoted by later turns.
+
+::: {.callout-note}
+## 2026 Feature Coverage
+
+Now that you understand the building blocks, here's what's new: Claude Code has added [effort levels](#sec-effort) for cost control, [expanded hook events](#hooks---automated-enforcement), [skill frontmatter fields](#skill-frontmatter) for fine-grained skill configuration, [permission modes](#settings---permissions-and-hooks) for controlling Claude's autonomy, [advanced agent configuration](#sec-agent-config), plugins, `/batch` for parallel refactoring, and headless CLI mode. Each is covered in its respective section above.
+:::
+
+---
+
+# Workflow Patterns {#sec-patterns}
+
+The first two patterns are **meta-patterns** --- they govern how every task flows. Learn these first, then the specific workflows make more sense.
+
+## Pattern 1: Plan-First Development {#pattern-1-plan-first-development}
+
+The plan-first pattern ensures that non-trivial tasks begin with thinking, not typing.
+
+### Why Planning Matters
+
+The most common failure mode in AI-assisted development is not bad code --- it is solving the wrong problem, or solving the right problem in a fragile order. Plan-first development forces an explicit design step before any file is touched. Plans are saved to `quality_reports/plans/` on disk, so they survive [context compaction](#context-survival-system-advanced).
+
+Without a plan:
+
+- Claude starts editing immediately, discovers a dependency on slide 3 that changes the approach, and has to undo work
+- Context compression discards the reasoning behind a design choice, and Claude makes a contradictory decision later
+- The user and Claude have different mental models of what "done" looks like
+
+With a plan:
+
+- The approach is agreed upon before any edits happen
+- The plan is saved to disk, so it survives compression and session boundaries
+- Implementation has a checklist to follow, reducing drift
+
+### The Protocol
+
+```
+Non-trivial task arrives
+  |
+  +-- Step 1: Claude enters plan mode (automatic, or say "plan this first")
+  +-- Step 2: Draft plan (approach, files, verification)
+  +-- Step 3: Save to quality_reports/plans/YYYY-MM-DD_description.md
+  +-- Step 4: Present plan to user
+  +-- Step 5: User approves (or revises)
+  +-- Step 6: Save initial session log (capture context while fresh)
+  +-- Step 7: Orchestrator takes over (see Pattern 2)
+  +-- Step 8: Update session log + plan status to COMPLETED
+```
+
 
 ### Context Preservation
 
@@ -2665,7 +2739,6 @@ Claude Code supports **plugins** --- bundled collections of skills, agents, hook
 | Exploration Folder | `exploration-folder-protocol.md` | `explorations/` |
 | Exploration Fast-Track | `exploration-fast-track.md` | `explorations/` |
 | Content Invariants | `content-invariants.md` | `.tex`, `.qmd`, `Preambles/`, `scripts/R/**` |
-| Cross-Artifact Review | `cross-artifact-review.md` | `master_supporting_docs/`, `.tex`, `.qmd` |
 | Summary–Body Parity | `summary-parity.md` | `CHANGELOG.md`, `README.md`, `.qmd`, skill/rule/agent `.md` |
 | Post-Flight Verification | `post-flight-verification.md` | skills that generate factual claims (`/lit-review`, `/research-ideation`, `/respond-to-referees`, `/review-paper`, `/interview-me`) |
 | Model Routing | `model-routing.md` | `.claude/agents/**/*.md`, `.claude/skills/**/SKILL.md` — 70/20/10 architect/editor split, per-agent `model:` field guidance (v1.9.0) |
@@ -2673,6 +2746,24 @@ Claude Code supports **plugins** --- bundled collections of skills, agents, hook
 | Simulation Conventions | `simulation-conventions.md` | `**/*simulation*.R`, `**/*_sim.R`, `explorations/**` — Monte Carlo discipline: DGP/estimand, L'Ecuyer seeding, Monte Carlo SE, coverage-vs-truth, raw-result storage (v1.10.0) |
 | R Package Conventions | `r-package-conventions.md` | `R/**`, `tests/**`, `DESCRIPTION`, `NAMESPACE`, `man/**` — package-source standards: no `library()` in `R/`, roxygen NAMESPACE, Imports/Suggests, testthat 3e, CRAN policy (v1.10.0) |
 | Confidential Data | `confidential-data.md` | restricted/confidential data paths — no raw confidential data in git, disclosure-avoidance discipline, used by `/disclosure-check` / `/replication-package` / `/data-management-plan` (v2.0) |
+
+### On-Demand References (not rules)
+
+Some protocols are too long, and too narrow, to load in every session. They live
+in `.claude/references/` as **global references** — plain files with no `paths:`
+frontmatter, so Claude Code never auto-loads them. A skill reads one deliberately,
+in full, when its own detection step decides the protocol applies.
+
+| Reference | File | Read by | Read when |
+|-----------|------|---------|-----------|
+| Cross-Artifact Review | `.claude/references/cross-artifact-review.md` | `/review-paper` (and cited by `/stata-replication`) | Step 0 detection finds a paper↔code signal: `\input{scripts/...}`, a `%% source:` comment, a numeric claim beside a sibling `scripts/*/` directory, or a table label matching `scripts/*/_outputs/`. Skipped entirely for `--no-cross-artifact` and for theory papers with no signal. |
+| Orchestration Schemas | `.claude/references/orchestration-schemas.md` | fan-out skills | when a skill spawns reviewers and must reduce typed findings |
+| Journal Profiles | `.claude/references/journal-profiles.md` | `/review-paper --peer` | when a target journal is named |
+| Discipline Cards | `.claude/references/discipline-cards.md` | `/research-ideation`, `/interview-me`, `/preregister` | when a field is selected |
+
+This is a **global** location, not a skill-owned subdirectory: `cross-artifact-review.md`
+has more than one caller, and no skill in this template has a subdirectory. It was a
+path-scoped rule until v2.1; it is not one now.
 
 ## Hooks
 

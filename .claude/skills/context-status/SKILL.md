@@ -55,16 +55,36 @@ Read `.claude/settings.json` and report which of these are configured:
 `PreCompact`, `SessionStart[compact|resume]`, `Stop`, `PostToolUse`,
 `Notification`. Name any that are missing.
 
-### Step 4 — Auto-memory headroom
+### Step 4 — Auto-memory headroom (this project only)
+
+**Do not aggregate.** `wc -lc ~/.claude/projects/*/memory/MEMORY.md` prints a
+`total` line across every project on the machine — 7 of them here, summing to
+figures that belong to no single project. Reporting that total as "the current
+project" is false.
+
+Resolve the current project's own directory instead. Claude Code derives
+`<project>` from the git repository root, with `/` replaced by `-`:
 
 ```bash
-wc -lc ~/.claude/projects/*/memory/MEMORY.md 2>/dev/null
+TOP="$(git rev-parse --show-toplevel 2>/dev/null)"
+ENC="$(printf '%s' "$TOP" | tr '/' '-')"
+MEM="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/$ENC/memory/MEMORY.md"
+[ -f "$MEM" ] && wc -lc "$MEM" || echo "no auto-memory index resolved"
 ```
 
-Claude Code loads only the **first 200 lines or first 25,000 bytes** of the
-auto-memory index, whichever comes first. Report the current figures against
-both limits and warn when either is above 80 %. Content past the limit is
-silently dropped at load.
+Then branch on what was resolved:
+
+- **Resolved and the file exists** → report **that one file**: its path, lines,
+  bytes, and headroom against **200 lines / 25,000 bytes** (whichever binds
+  first). Warn above 80 % of either. Content past the limit is silently dropped
+  at load.
+- **Resolved, no file yet** → say "no auto-memory index for this project yet".
+  Do not fall back to a wildcard.
+- **Not in a git repo, `autoMemoryDirectory` is set, or the resolved path is
+  missing while other project directories exist** → do **not** guess. Report the
+  ambiguity, list the candidates found with their individual paths, lines and
+  bytes — never a total — and tell the user to run `/memory`, which resolves the
+  active directory authoritatively.
 
 ### Step 5 — Git state
 
@@ -84,7 +104,9 @@ Plan          <file>  [DRAFT|APPROVED|COMPLETED]
 Session log   <file>  (modified <N> minutes ago)
 Hooks         PreCompact <ok|MISSING>  SessionStart <ok|MISSING>
               Stop <ok|MISSING>  PostToolUse <ok|MISSING>
-Auto-memory   <L> / 200 lines, <B> / 25,000 bytes  [<pct>% of the load limit]
+Auto-memory   <path-of-THIS-project's-MEMORY.md>
+              <L> / 200 lines, <B> / 25,000 bytes  [<pct>% of the load limit]
+              (or: "ambiguous — N candidates found, run /memory")
 Git           <branch>, <N> uncommitted, HEAD <sha> <subject>
 
 Context usage is not shown here and cannot be read by a skill.
@@ -94,6 +116,8 @@ The status line shows it live; type /context yourself for the full breakdown.
 ## Notes
 
 - Every figure above comes from disk or from `git`. Nothing is estimated.
+- Auto-memory figures are for **one** resolved project. Never sum across
+  `~/.claude/projects/*/` — that total describes no project that exists.
 - Compaction proximity is **not** reported: it depends on live context, which
   this skill cannot see. Do not infer it from session length or log size.
 - If you want a persistent readout, the status line already carries it.

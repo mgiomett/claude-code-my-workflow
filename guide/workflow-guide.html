@@ -2426,96 +2426,107 @@ window.Quarto = {
   <li><a href="#how-it-all-fits-together" id="toc-how-it-all-fits-together" class="nav-link" data-scroll-target="#how-it-all-fits-together"><span class="header-section-number">4.8.3</span> How It All Fits Together</a></li>
   <li><a href="#hooks---automated-enforcement" id="toc-hooks---automated-enforcement" class="nav-link" data-scroll-target="#hooks---automated-enforcement"><span class="header-section-number">4.8.4</span> Hooks — Automated Enforcement</a></li>
   <li><a href="#context-survival-system-advanced" id="toc-context-survival-system-advanced" class="nav-link" data-scroll-target="#context-survival-system-advanced"><span class="header-section-number">4.8.5</span> Context Survival System (Advanced)</a></li>
-  <li><a href="#context-preservation" id="toc-context-preservation" class="nav-link" data-scroll-target="#context-preservation"><span class="header-section-number">4.8.6</span> Context Preservation</a></li>
-  <li><a href="#session-logging" id="toc-session-logging" class="nav-link" data-scroll-target="#session-logging"><span class="header-section-number">4.8.7</span> Session Logging</a></li>
   </ul></li>
-  <li><a href="#pattern-2-contractor-mode-orchestrator" id="toc-pattern-2-contractor-mode-orchestrator" class="nav-link" data-scroll-target="#pattern-2-contractor-mode-orchestrator"><span class="header-section-number">4.9</span> Pattern 2: Contractor Mode (Orchestrator)</a>
+  </ul></li>
+  <li><a href="#sec-patterns" id="toc-sec-patterns" class="nav-link" data-scroll-target="#sec-patterns"><span class="header-section-number">5</span> Workflow Patterns</a>
   <ul class="collapse">
-  <li><a href="#the-mental-model" id="toc-the-mental-model" class="nav-link" data-scroll-target="#the-mental-model"><span class="header-section-number">4.9.1</span> The Mental Model</a></li>
-  <li><a href="#the-loop" id="toc-the-loop" class="nav-link" data-scroll-target="#the-loop"><span class="header-section-number">4.9.2</span> The Loop</a></li>
-  <li><a href="#agent-selection" id="toc-agent-selection" class="nav-link" data-scroll-target="#agent-selection"><span class="header-section-number">4.9.3</span> Agent Selection</a></li>
-  <li><a href="#just-do-it-mode" id="toc-just-do-it-mode" class="nav-link" data-scroll-target="#just-do-it-mode"><span class="header-section-number">4.9.4</span> “Just Do It” Mode</a></li>
-  <li><a href="#relationship-to-existing-skills" id="toc-relationship-to-existing-skills" class="nav-link" data-scroll-target="#relationship-to-existing-skills"><span class="header-section-number">4.9.5</span> Relationship to Existing Skills</a></li>
-  </ul></li>
-  <li><a href="#pattern-3-creating-a-new-lecture" id="toc-pattern-3-creating-a-new-lecture" class="nav-link" data-scroll-target="#pattern-3-creating-a-new-lecture"><span class="header-section-number">4.10</span> Pattern 3: Creating a New Lecture</a></li>
-  <li><a href="#pattern-4-translating-beamer-to-quarto" id="toc-pattern-4-translating-beamer-to-quarto" class="nav-link" data-scroll-target="#pattern-4-translating-beamer-to-quarto"><span class="header-section-number">4.11</span> Pattern 4: Translating Beamer to Quarto</a></li>
-  <li><a href="#pattern-5-replication-first-coding" id="toc-pattern-5-replication-first-coding" class="nav-link" data-scroll-target="#pattern-5-replication-first-coding"><span class="header-section-number">4.12</span> Pattern 5: Replication-First Coding</a></li>
-  <li><a href="#pattern-6-multi-agent-review" id="toc-pattern-6-multi-agent-review" class="nav-link" data-scroll-target="#pattern-6-multi-agent-review"><span class="header-section-number">4.13</span> Pattern 6: Multi-Agent Review</a></li>
-  <li><a href="#pattern-7-self-improvement-loop" id="toc-pattern-7-self-improvement-loop" class="nav-link" data-scroll-target="#pattern-7-self-improvement-loop"><span class="header-section-number">4.14</span> Pattern 7: Self-Improvement Loop</a>
+  <li><a href="#pattern-1-plan-first-development" id="toc-pattern-1-plan-first-development" class="nav-link" data-scroll-target="#pattern-1-plan-first-development"><span class="header-section-number">5.1</span> Pattern 1: Plan-First Development</a>
   <ul class="collapse">
-  <li><a href="#quick-corrections-learn-tags" id="toc-quick-corrections-learn-tags" class="nav-link" data-scroll-target="#quick-corrections-learn-tags"><span class="header-section-number">4.14.1</span> Quick Corrections: [LEARN] Tags</a></li>
-  <li><a href="#automated-skill-capture-learn" id="toc-automated-skill-capture-learn" class="nav-link" data-scroll-target="#automated-skill-capture-learn"><span class="header-section-number">4.14.2</span> Automated Skill Capture: /learn</a></li>
+  <li><a href="#why-planning-matters" id="toc-why-planning-matters" class="nav-link" data-scroll-target="#why-planning-matters"><span class="header-section-number">5.1.1</span> Why Planning Matters</a></li>
+  <li><a href="#the-protocol" id="toc-the-protocol" class="nav-link" data-scroll-target="#the-protocol"><span class="header-section-number">5.1.2</span> The Protocol</a></li>
+  <li><a href="#context-preservation" id="toc-context-preservation" class="nav-link" data-scroll-target="#context-preservation"><span class="header-section-number">5.1.3</span> Context Preservation</a></li>
+  <li><a href="#session-logging" id="toc-session-logging" class="nav-link" data-scroll-target="#session-logging"><span class="header-section-number">5.1.4</span> Session Logging</a></li>
   </ul></li>
-  <li><a href="#pattern-8-devils-advocate" id="toc-pattern-8-devils-advocate" class="nav-link" data-scroll-target="#pattern-8-devils-advocate"><span class="header-section-number">4.15</span> Pattern 8: Devil’s Advocate</a></li>
-  <li><a href="#sec-research-workflows" id="toc-sec-research-workflows" class="nav-link" data-scroll-target="#sec-research-workflows"><span class="header-section-number">4.16</span> Research Workflows</a>
+  <li><a href="#pattern-2-contractor-mode-orchestrator" id="toc-pattern-2-contractor-mode-orchestrator" class="nav-link" data-scroll-target="#pattern-2-contractor-mode-orchestrator"><span class="header-section-number">5.2</span> Pattern 2: Contractor Mode (Orchestrator)</a>
   <ul class="collapse">
-  <li><a href="#pattern-9-parallel-agents" id="toc-pattern-9-parallel-agents" class="nav-link" data-scroll-target="#pattern-9-parallel-agents"><span class="header-section-number">4.16.1</span> Pattern 9: Parallel Agents for Research Tasks</a></li>
-  <li><a href="#pattern-10-exploration" id="toc-pattern-10-exploration" class="nav-link" data-scroll-target="#pattern-10-exploration"><span class="header-section-number">4.16.2</span> Pattern 10: Research Exploration Workflow</a></li>
-  <li><a href="#pattern-11-research-skills" id="toc-pattern-11-research-skills" class="nav-link" data-scroll-target="#pattern-11-research-skills"><span class="header-section-number">4.16.3</span> Pattern 11: Research Skills</a></li>
-  <li><a href="#pattern-12-branch-isolation" id="toc-pattern-12-branch-isolation" class="nav-link" data-scroll-target="#pattern-12-branch-isolation"><span class="header-section-number">4.16.4</span> Pattern 12: Branch Isolation with Git Worktrees (Advanced)</a></li>
+  <li><a href="#the-mental-model" id="toc-the-mental-model" class="nav-link" data-scroll-target="#the-mental-model"><span class="header-section-number">5.2.1</span> The Mental Model</a></li>
+  <li><a href="#the-loop" id="toc-the-loop" class="nav-link" data-scroll-target="#the-loop"><span class="header-section-number">5.2.2</span> The Loop</a></li>
+  <li><a href="#agent-selection" id="toc-agent-selection" class="nav-link" data-scroll-target="#agent-selection"><span class="header-section-number">5.2.3</span> Agent Selection</a></li>
+  <li><a href="#just-do-it-mode" id="toc-just-do-it-mode" class="nav-link" data-scroll-target="#just-do-it-mode"><span class="header-section-number">5.2.4</span> “Just Do It” Mode</a></li>
+  <li><a href="#relationship-to-existing-skills" id="toc-relationship-to-existing-skills" class="nav-link" data-scroll-target="#relationship-to-existing-skills"><span class="header-section-number">5.2.5</span> Relationship to Existing Skills</a></li>
   </ul></li>
-  <li><a href="#sec-beyond-slides" id="toc-sec-beyond-slides" class="nav-link" data-scroll-target="#sec-beyond-slides"><span class="header-section-number">4.17</span> Advanced Patterns: Reproducibility and Presentation Design</a>
+  <li><a href="#pattern-3-creating-a-new-lecture" id="toc-pattern-3-creating-a-new-lecture" class="nav-link" data-scroll-target="#pattern-3-creating-a-new-lecture"><span class="header-section-number">5.3</span> Pattern 3: Creating a New Lecture</a></li>
+  <li><a href="#pattern-4-translating-beamer-to-quarto" id="toc-pattern-4-translating-beamer-to-quarto" class="nav-link" data-scroll-target="#pattern-4-translating-beamer-to-quarto"><span class="header-section-number">5.4</span> Pattern 4: Translating Beamer to Quarto</a></li>
+  <li><a href="#pattern-5-replication-first-coding" id="toc-pattern-5-replication-first-coding" class="nav-link" data-scroll-target="#pattern-5-replication-first-coding"><span class="header-section-number">5.5</span> Pattern 5: Replication-First Coding</a></li>
+  <li><a href="#pattern-6-multi-agent-review" id="toc-pattern-6-multi-agent-review" class="nav-link" data-scroll-target="#pattern-6-multi-agent-review"><span class="header-section-number">5.6</span> Pattern 6: Multi-Agent Review</a></li>
+  <li><a href="#pattern-7-self-improvement-loop" id="toc-pattern-7-self-improvement-loop" class="nav-link" data-scroll-target="#pattern-7-self-improvement-loop"><span class="header-section-number">5.7</span> Pattern 7: Self-Improvement Loop</a>
   <ul class="collapse">
-  <li><a href="#pattern-13-reproducibility" id="toc-pattern-13-reproducibility" class="nav-link" data-scroll-target="#pattern-13-reproducibility"><span class="header-section-number">4.17.1</span> Pattern 13: Reproducibility &amp; Replication Compliance</a></li>
-  <li><a href="#pattern-14-rhetoric-of-decks" id="toc-pattern-14-rhetoric-of-decks" class="nav-link" data-scroll-target="#pattern-14-rhetoric-of-decks"><span class="header-section-number">4.17.2</span> Pattern 14: The Rhetoric of Decks</a></li>
-  <li><a href="#pattern-15-sequential-audits" id="toc-pattern-15-sequential-audits" class="nav-link" data-scroll-target="#pattern-15-sequential-audits"><span class="header-section-number">4.17.3</span> Pattern 15: Sequential Adversarial Audits</a></li>
-  <li><a href="#pattern-16-preregistration" id="toc-pattern-16-preregistration" class="nav-link" data-scroll-target="#pattern-16-preregistration"><span class="header-section-number">4.17.4</span> Pattern 16: Preregistration and Submission Discipline</a></li>
+  <li><a href="#quick-corrections-learn-tags" id="toc-quick-corrections-learn-tags" class="nav-link" data-scroll-target="#quick-corrections-learn-tags"><span class="header-section-number">5.7.1</span> Quick Corrections: [LEARN] Tags</a></li>
+  <li><a href="#automated-skill-capture-learn" id="toc-automated-skill-capture-learn" class="nav-link" data-scroll-target="#automated-skill-capture-learn"><span class="header-section-number">5.7.2</span> Automated Skill Capture: /learn</a></li>
   </ul></li>
-  </ul></li>
-  <li><a href="#sec-ecosystem" id="toc-sec-ecosystem" class="nav-link" data-scroll-target="#sec-ecosystem"><span class="header-section-number">5</span> The Ecosystem: What Others Have Built</a>
+  <li><a href="#pattern-8-devils-advocate" id="toc-pattern-8-devils-advocate" class="nav-link" data-scroll-target="#pattern-8-devils-advocate"><span class="header-section-number">5.8</span> Pattern 8: Devil’s Advocate</a></li>
+  <li><a href="#sec-research-workflows" id="toc-sec-research-workflows" class="nav-link" data-scroll-target="#sec-research-workflows"><span class="header-section-number">5.9</span> Research Workflows</a>
   <ul class="collapse">
-  <li><a href="#clo-author-paper-centric-research-workflows" id="toc-clo-author-paper-centric-research-workflows" class="nav-link" data-scroll-target="#clo-author-paper-centric-research-workflows"><span class="header-section-number">5.1</span> clo-author: Paper-Centric Research Workflows</a></li>
-  <li><a href="#claudeblattman-workflows-for-non-technical-academics" id="toc-claudeblattman-workflows-for-non-technical-academics" class="nav-link" data-scroll-target="#claudeblattman-workflows-for-non-technical-academics"><span class="header-section-number">5.2</span> claudeblattman: Workflows for Non-Technical Academics</a></li>
-  <li><a href="#xu-yang-2026-reproducibility-as-architecture" id="toc-xu-yang-2026-reproducibility-as-architecture" class="nav-link" data-scroll-target="#xu-yang-2026-reproducibility-as-architecture"><span class="header-section-number">5.3</span> Xu &amp; Yang (2026): Reproducibility as Architecture</a></li>
-  <li><a href="#mixtapetools-the-rhetoric-of-decks" id="toc-mixtapetools-the-rhetoric-of-decks" class="nav-link" data-scroll-target="#mixtapetools-the-rhetoric-of-decks"><span class="header-section-number">5.4</span> MixtapeTools: The Rhetoric of Decks</a></li>
-  <li><a href="#aea-data-editor-template" id="toc-aea-data-editor-template" class="nav-link" data-scroll-target="#aea-data-editor-template"><span class="header-section-number">5.5</span> AEA Data Editor Template</a></li>
-  <li><a href="#autoresearch-constraint-based-autonomous-research" id="toc-autoresearch-constraint-based-autonomous-research" class="nav-link" data-scroll-target="#autoresearch-constraint-based-autonomous-research"><span class="header-section-number">5.6</span> autoresearch: Constraint-Based Autonomous Research</a></li>
-  <li><a href="#stata-mcp-mcp-server-for-stata-execution" id="toc-stata-mcp-mcp-server-for-stata-execution" class="nav-link" data-scroll-target="#stata-mcp-mcp-server-for-stata-execution"><span class="header-section-number">5.7</span> stata-mcp: MCP server for Stata execution</a></li>
-  <li><a href="#claudecodetools-the-editor-persona" id="toc-claudecodetools-the-editor-persona" class="nav-link" data-scroll-target="#claudecodetools-the-editor-persona"><span class="header-section-number">5.8</span> ClaudeCodeTools: The Editor Persona</a></li>
-  <li><a href="#anthropic-shipped-apr-2026-utilities" id="toc-anthropic-shipped-apr-2026-utilities" class="nav-link" data-scroll-target="#anthropic-shipped-apr-2026-utilities"><span class="header-section-number">5.9</span> Anthropic-Shipped Apr 2026 Utilities</a></li>
-  <li><a href="#sec-community" id="toc-sec-community" class="nav-link" data-scroll-target="#sec-community"><span class="header-section-number">5.10</span> Community Adoption</a></li>
+  <li><a href="#pattern-9-parallel-agents" id="toc-pattern-9-parallel-agents" class="nav-link" data-scroll-target="#pattern-9-parallel-agents"><span class="header-section-number">5.9.1</span> Pattern 9: Parallel Agents for Research Tasks</a></li>
+  <li><a href="#pattern-10-exploration" id="toc-pattern-10-exploration" class="nav-link" data-scroll-target="#pattern-10-exploration"><span class="header-section-number">5.9.2</span> Pattern 10: Research Exploration Workflow</a></li>
+  <li><a href="#pattern-11-research-skills" id="toc-pattern-11-research-skills" class="nav-link" data-scroll-target="#pattern-11-research-skills"><span class="header-section-number">5.9.3</span> Pattern 11: Research Skills</a></li>
+  <li><a href="#pattern-12-branch-isolation" id="toc-pattern-12-branch-isolation" class="nav-link" data-scroll-target="#pattern-12-branch-isolation"><span class="header-section-number">5.9.4</span> Pattern 12: Branch Isolation with Git Worktrees (Advanced)</a></li>
   </ul></li>
-  <li><a href="#sec-customize" id="toc-sec-customize" class="nav-link" data-scroll-target="#sec-customize"><span class="header-section-number">6</span> Customizing for Your Domain</a>
+  <li><a href="#sec-beyond-slides" id="toc-sec-beyond-slides" class="nav-link" data-scroll-target="#sec-beyond-slides"><span class="header-section-number">5.10</span> Advanced Patterns: Reproducibility and Presentation Design</a>
   <ul class="collapse">
-  <li><a href="#step-1-build-your-knowledge-base" id="toc-step-1-build-your-knowledge-base" class="nav-link" data-scroll-target="#step-1-build-your-knowledge-base"><span class="header-section-number">6.1</span> Step 1: Build Your Knowledge Base</a>
+  <li><a href="#pattern-13-reproducibility" id="toc-pattern-13-reproducibility" class="nav-link" data-scroll-target="#pattern-13-reproducibility"><span class="header-section-number">5.10.1</span> Pattern 13: Reproducibility &amp; Replication Compliance</a></li>
+  <li><a href="#pattern-14-rhetoric-of-decks" id="toc-pattern-14-rhetoric-of-decks" class="nav-link" data-scroll-target="#pattern-14-rhetoric-of-decks"><span class="header-section-number">5.10.2</span> Pattern 14: The Rhetoric of Decks</a></li>
+  <li><a href="#pattern-15-sequential-audits" id="toc-pattern-15-sequential-audits" class="nav-link" data-scroll-target="#pattern-15-sequential-audits"><span class="header-section-number">5.10.3</span> Pattern 15: Sequential Adversarial Audits</a></li>
+  <li><a href="#pattern-16-preregistration" id="toc-pattern-16-preregistration" class="nav-link" data-scroll-target="#pattern-16-preregistration"><span class="header-section-number">5.10.4</span> Pattern 16: Preregistration and Submission Discipline</a></li>
+  </ul></li>
+  </ul></li>
+  <li><a href="#sec-ecosystem" id="toc-sec-ecosystem" class="nav-link" data-scroll-target="#sec-ecosystem"><span class="header-section-number">6</span> The Ecosystem: What Others Have Built</a>
   <ul class="collapse">
-  <li><a href="#notation-registry" id="toc-notation-registry" class="nav-link" data-scroll-target="#notation-registry"><span class="header-section-number">6.1.1</span> Notation Registry</a></li>
-  <li><a href="#applications-database" id="toc-applications-database" class="nav-link" data-scroll-target="#applications-database"><span class="header-section-number">6.1.2</span> Applications Database</a></li>
-  <li><a href="#validated-design-principles" id="toc-validated-design-principles" class="nav-link" data-scroll-target="#validated-design-principles"><span class="header-section-number">6.1.3</span> Validated Design Principles</a></li>
+  <li><a href="#clo-author-paper-centric-research-workflows" id="toc-clo-author-paper-centric-research-workflows" class="nav-link" data-scroll-target="#clo-author-paper-centric-research-workflows"><span class="header-section-number">6.1</span> clo-author: Paper-Centric Research Workflows</a></li>
+  <li><a href="#claudeblattman-workflows-for-non-technical-academics" id="toc-claudeblattman-workflows-for-non-technical-academics" class="nav-link" data-scroll-target="#claudeblattman-workflows-for-non-technical-academics"><span class="header-section-number">6.2</span> claudeblattman: Workflows for Non-Technical Academics</a></li>
+  <li><a href="#xu-yang-2026-reproducibility-as-architecture" id="toc-xu-yang-2026-reproducibility-as-architecture" class="nav-link" data-scroll-target="#xu-yang-2026-reproducibility-as-architecture"><span class="header-section-number">6.3</span> Xu &amp; Yang (2026): Reproducibility as Architecture</a></li>
+  <li><a href="#mixtapetools-the-rhetoric-of-decks" id="toc-mixtapetools-the-rhetoric-of-decks" class="nav-link" data-scroll-target="#mixtapetools-the-rhetoric-of-decks"><span class="header-section-number">6.4</span> MixtapeTools: The Rhetoric of Decks</a></li>
+  <li><a href="#aea-data-editor-template" id="toc-aea-data-editor-template" class="nav-link" data-scroll-target="#aea-data-editor-template"><span class="header-section-number">6.5</span> AEA Data Editor Template</a></li>
+  <li><a href="#autoresearch-constraint-based-autonomous-research" id="toc-autoresearch-constraint-based-autonomous-research" class="nav-link" data-scroll-target="#autoresearch-constraint-based-autonomous-research"><span class="header-section-number">6.6</span> autoresearch: Constraint-Based Autonomous Research</a></li>
+  <li><a href="#stata-mcp-mcp-server-for-stata-execution" id="toc-stata-mcp-mcp-server-for-stata-execution" class="nav-link" data-scroll-target="#stata-mcp-mcp-server-for-stata-execution"><span class="header-section-number">6.7</span> stata-mcp: MCP server for Stata execution</a></li>
+  <li><a href="#claudecodetools-the-editor-persona" id="toc-claudecodetools-the-editor-persona" class="nav-link" data-scroll-target="#claudecodetools-the-editor-persona"><span class="header-section-number">6.8</span> ClaudeCodeTools: The Editor Persona</a></li>
+  <li><a href="#anthropic-shipped-apr-2026-utilities" id="toc-anthropic-shipped-apr-2026-utilities" class="nav-link" data-scroll-target="#anthropic-shipped-apr-2026-utilities"><span class="header-section-number">6.9</span> Anthropic-Shipped Apr 2026 Utilities</a></li>
+  <li><a href="#sec-community" id="toc-sec-community" class="nav-link" data-scroll-target="#sec-community"><span class="header-section-number">6.10</span> Community Adoption</a></li>
   </ul></li>
-  <li><a href="#step-2-create-your-domain-reviewer" id="toc-step-2-create-your-domain-reviewer" class="nav-link" data-scroll-target="#step-2-create-your-domain-reviewer"><span class="header-section-number">6.2</span> Step 2: Create Your Domain Reviewer</a></li>
-  <li><a href="#step-3-adapt-your-theme" id="toc-step-3-adapt-your-theme" class="nav-link" data-scroll-target="#step-3-adapt-your-theme"><span class="header-section-number">6.3</span> Step 3: Adapt Your Theme</a></li>
-  <li><a href="#sec-create-skills" id="toc-sec-create-skills" class="nav-link" data-scroll-target="#sec-create-skills"><span class="header-section-number">6.4</span> Step 4: Creating Custom Skills</a>
+  <li><a href="#sec-customize" id="toc-sec-customize" class="nav-link" data-scroll-target="#sec-customize"><span class="header-section-number">7</span> Customizing for Your Domain</a>
   <ul class="collapse">
-  <li><a href="#when-to-create-a-skill" id="toc-when-to-create-a-skill" class="nav-link" data-scroll-target="#when-to-create-a-skill"><span class="header-section-number">6.4.1</span> When to Create a Skill</a></li>
-  <li><a href="#skill-structure" id="toc-skill-structure" class="nav-link" data-scroll-target="#skill-structure"><span class="header-section-number">6.4.2</span> Skill Structure</a></li>
-  <li><a href="#skill-frontmatter" id="toc-skill-frontmatter" class="nav-link" data-scroll-target="#skill-frontmatter"><span class="header-section-number">6.4.3</span> Complete Frontmatter Reference</a></li>
-  <li><a href="#skill-dynamic-content" id="toc-skill-dynamic-content" class="nav-link" data-scroll-target="#skill-dynamic-content"><span class="header-section-number">6.4.4</span> Dynamic Content in Skills</a></li>
-  <li><a href="#writing-effective-trigger-descriptions" id="toc-writing-effective-trigger-descriptions" class="nav-link" data-scroll-target="#writing-effective-trigger-descriptions"><span class="header-section-number">6.4.5</span> Writing Effective Trigger Descriptions</a></li>
-  <li><a href="#domain-specific-examples" id="toc-domain-specific-examples" class="nav-link" data-scroll-target="#domain-specific-examples"><span class="header-section-number">6.4.6</span> Domain-Specific Examples</a></li>
-  <li><a href="#quick-start" id="toc-quick-start" class="nav-link" data-scroll-target="#quick-start"><span class="header-section-number">6.4.7</span> Quick Start</a></li>
-  </ul></li>
-  <li><a href="#tips-from-6-sessions-of-iteration" id="toc-tips-from-6-sessions-of-iteration" class="nav-link" data-scroll-target="#tips-from-6-sessions-of-iteration"><span class="header-section-number">6.5</span> Tips from 6+ Sessions of Iteration</a></li>
-  </ul></li>
-  <li><a href="#sec-appendix" id="toc-sec-appendix" class="nav-link" data-scroll-target="#sec-appendix"><span class="header-section-number">7</span> Appendix: File Reference</a>
+  <li><a href="#step-1-build-your-knowledge-base" id="toc-step-1-build-your-knowledge-base" class="nav-link" data-scroll-target="#step-1-build-your-knowledge-base"><span class="header-section-number">7.1</span> Step 1: Build Your Knowledge Base</a>
   <ul class="collapse">
-  <li><a href="#all-agents" id="toc-all-agents" class="nav-link" data-scroll-target="#all-agents"><span class="header-section-number">7.1</span> All Agents</a></li>
-  <li><a href="#all-skills" id="toc-all-skills" class="nav-link" data-scroll-target="#all-skills"><span class="header-section-number">7.2</span> All Skills</a></li>
-  <li><a href="#all-rules" id="toc-all-rules" class="nav-link" data-scroll-target="#all-rules"><span class="header-section-number">7.3</span> All Rules</a></li>
-  <li><a href="#hooks" id="toc-hooks" class="nav-link" data-scroll-target="#hooks"><span class="header-section-number">7.4</span> Hooks</a></li>
-  <li><a href="#troubleshooting" id="toc-troubleshooting" class="nav-link" data-scroll-target="#troubleshooting"><span class="header-section-number">7.5</span> Troubleshooting</a>
+  <li><a href="#notation-registry" id="toc-notation-registry" class="nav-link" data-scroll-target="#notation-registry"><span class="header-section-number">7.1.1</span> Notation Registry</a></li>
+  <li><a href="#applications-database" id="toc-applications-database" class="nav-link" data-scroll-target="#applications-database"><span class="header-section-number">7.1.2</span> Applications Database</a></li>
+  <li><a href="#validated-design-principles" id="toc-validated-design-principles" class="nav-link" data-scroll-target="#validated-design-principles"><span class="header-section-number">7.1.3</span> Validated Design Principles</a></li>
+  </ul></li>
+  <li><a href="#step-2-create-your-domain-reviewer" id="toc-step-2-create-your-domain-reviewer" class="nav-link" data-scroll-target="#step-2-create-your-domain-reviewer"><span class="header-section-number">7.2</span> Step 2: Create Your Domain Reviewer</a></li>
+  <li><a href="#step-3-adapt-your-theme" id="toc-step-3-adapt-your-theme" class="nav-link" data-scroll-target="#step-3-adapt-your-theme"><span class="header-section-number">7.3</span> Step 3: Adapt Your Theme</a></li>
+  <li><a href="#sec-create-skills" id="toc-sec-create-skills" class="nav-link" data-scroll-target="#sec-create-skills"><span class="header-section-number">7.4</span> Step 4: Creating Custom Skills</a>
   <ul class="collapse">
-  <li><a href="#latex-wont-compile" id="toc-latex-wont-compile" class="nav-link" data-scroll-target="#latex-wont-compile"><span class="header-section-number">7.5.1</span> LaTeX Won’t Compile</a></li>
-  <li><a href="#quarto-wont-render" id="toc-quarto-wont-render" class="nav-link" data-scroll-target="#quarto-wont-render"><span class="header-section-number">7.5.2</span> Quarto Won’t Render</a></li>
-  <li><a href="#hooks-not-firing" id="toc-hooks-not-firing" class="nav-link" data-scroll-target="#hooks-not-firing"><span class="header-section-number">7.5.3</span> Hooks Not Firing</a></li>
-  <li><a href="#claude-ignores-rules" id="toc-claude-ignores-rules" class="nav-link" data-scroll-target="#claude-ignores-rules"><span class="header-section-number">7.5.4</span> Claude Ignores Rules</a></li>
-  <li><a href="#context-lost-after-compaction" id="toc-context-lost-after-compaction" class="nav-link" data-scroll-target="#context-lost-after-compaction"><span class="header-section-number">7.5.5</span> Context Lost After Compaction</a></li>
-  <li><a href="#quality-score-too-low" id="toc-quality-score-too-low" class="nav-link" data-scroll-target="#quality-score-too-low"><span class="header-section-number">7.5.6</span> Quality Score Too Low</a></li>
-  <li><a href="#skills-not-auto-invoked" id="toc-skills-not-auto-invoked" class="nav-link" data-scroll-target="#skills-not-auto-invoked"><span class="header-section-number">7.5.7</span> Skills Not Auto-Invoked</a></li>
-  <li><a href="#plans-saved-to-wrong-directory" id="toc-plans-saved-to-wrong-directory" class="nav-link" data-scroll-target="#plans-saved-to-wrong-directory"><span class="header-section-number">7.5.8</span> Plans Saved to Wrong Directory</a></li>
+  <li><a href="#when-to-create-a-skill" id="toc-when-to-create-a-skill" class="nav-link" data-scroll-target="#when-to-create-a-skill"><span class="header-section-number">7.4.1</span> When to Create a Skill</a></li>
+  <li><a href="#skill-structure" id="toc-skill-structure" class="nav-link" data-scroll-target="#skill-structure"><span class="header-section-number">7.4.2</span> Skill Structure</a></li>
+  <li><a href="#skill-frontmatter" id="toc-skill-frontmatter" class="nav-link" data-scroll-target="#skill-frontmatter"><span class="header-section-number">7.4.3</span> Complete Frontmatter Reference</a></li>
+  <li><a href="#skill-dynamic-content" id="toc-skill-dynamic-content" class="nav-link" data-scroll-target="#skill-dynamic-content"><span class="header-section-number">7.4.4</span> Dynamic Content in Skills</a></li>
+  <li><a href="#writing-effective-trigger-descriptions" id="toc-writing-effective-trigger-descriptions" class="nav-link" data-scroll-target="#writing-effective-trigger-descriptions"><span class="header-section-number">7.4.5</span> Writing Effective Trigger Descriptions</a></li>
+  <li><a href="#domain-specific-examples" id="toc-domain-specific-examples" class="nav-link" data-scroll-target="#domain-specific-examples"><span class="header-section-number">7.4.6</span> Domain-Specific Examples</a></li>
+  <li><a href="#quick-start" id="toc-quick-start" class="nav-link" data-scroll-target="#quick-start"><span class="header-section-number">7.4.7</span> Quick Start</a></li>
+  </ul></li>
+  <li><a href="#tips-from-6-sessions-of-iteration" id="toc-tips-from-6-sessions-of-iteration" class="nav-link" data-scroll-target="#tips-from-6-sessions-of-iteration"><span class="header-section-number">7.5</span> Tips from 6+ Sessions of Iteration</a></li>
+  </ul></li>
+  <li><a href="#sec-appendix" id="toc-sec-appendix" class="nav-link" data-scroll-target="#sec-appendix"><span class="header-section-number">8</span> Appendix: File Reference</a>
+  <ul class="collapse">
+  <li><a href="#all-agents" id="toc-all-agents" class="nav-link" data-scroll-target="#all-agents"><span class="header-section-number">8.1</span> All Agents</a></li>
+  <li><a href="#all-skills" id="toc-all-skills" class="nav-link" data-scroll-target="#all-skills"><span class="header-section-number">8.2</span> All Skills</a></li>
+  <li><a href="#all-rules" id="toc-all-rules" class="nav-link" data-scroll-target="#all-rules"><span class="header-section-number">8.3</span> All Rules</a>
+  <ul class="collapse">
+  <li><a href="#on-demand-references-not-rules" id="toc-on-demand-references-not-rules" class="nav-link" data-scroll-target="#on-demand-references-not-rules"><span class="header-section-number">8.3.1</span> On-Demand References (not rules)</a></li>
+  </ul></li>
+  <li><a href="#hooks" id="toc-hooks" class="nav-link" data-scroll-target="#hooks"><span class="header-section-number">8.4</span> Hooks</a></li>
+  <li><a href="#troubleshooting" id="toc-troubleshooting" class="nav-link" data-scroll-target="#troubleshooting"><span class="header-section-number">8.5</span> Troubleshooting</a>
+  <ul class="collapse">
+  <li><a href="#latex-wont-compile" id="toc-latex-wont-compile" class="nav-link" data-scroll-target="#latex-wont-compile"><span class="header-section-number">8.5.1</span> LaTeX Won’t Compile</a></li>
+  <li><a href="#quarto-wont-render" id="toc-quarto-wont-render" class="nav-link" data-scroll-target="#quarto-wont-render"><span class="header-section-number">8.5.2</span> Quarto Won’t Render</a></li>
+  <li><a href="#hooks-not-firing" id="toc-hooks-not-firing" class="nav-link" data-scroll-target="#hooks-not-firing"><span class="header-section-number">8.5.3</span> Hooks Not Firing</a></li>
+  <li><a href="#claude-ignores-rules" id="toc-claude-ignores-rules" class="nav-link" data-scroll-target="#claude-ignores-rules"><span class="header-section-number">8.5.4</span> Claude Ignores Rules</a></li>
+  <li><a href="#context-lost-after-compaction" id="toc-context-lost-after-compaction" class="nav-link" data-scroll-target="#context-lost-after-compaction"><span class="header-section-number">8.5.5</span> Context Lost After Compaction</a></li>
+  <li><a href="#quality-score-too-low" id="toc-quality-score-too-low" class="nav-link" data-scroll-target="#quality-score-too-low"><span class="header-section-number">8.5.6</span> Quality Score Too Low</a></li>
+  <li><a href="#skills-not-auto-invoked" id="toc-skills-not-auto-invoked" class="nav-link" data-scroll-target="#skills-not-auto-invoked"><span class="header-section-number">8.5.7</span> Skills Not Auto-Invoked</a></li>
+  <li><a href="#plans-saved-to-wrong-directory" id="toc-plans-saved-to-wrong-directory" class="nav-link" data-scroll-target="#plans-saved-to-wrong-directory"><span class="header-section-number">8.5.8</span> Plans Saved to Wrong Directory</a></li>
   </ul></li>
   </ul></li>
-  <li><a href="#sec-acknowledgments" id="toc-sec-acknowledgments" class="nav-link" data-scroll-target="#sec-acknowledgments"><span class="header-section-number">8</span> Standing on Shoulders</a></li>
+  <li><a href="#sec-acknowledgments" id="toc-sec-acknowledgments" class="nav-link" data-scroll-target="#sec-acknowledgments"><span class="header-section-number">9</span> Standing on Shoulders</a></li>
   </ul>
 </nav>
 </div>
@@ -3273,7 +3284,7 @@ APPROVED   NEEDS WORK
 <ul>
 <li><strong><code>/verify-claims</code></strong> with the Chain-of-Verification forked-verifier (the verifier cannot self-confirm even if the orchestrator’s checkpoint regressed).</li>
 <li><strong><code>/audit-reproducibility</code></strong> with <code>passport.yaml</code> (numeric claims are anchored to specific script output values, not to the model’s recall of the values).</li>
-<li><strong>The cross-artifact review rule</strong> (a paper’s claims are checked against the code that produced them, not against the model’s intuition about whether they’re “plausible”).</li>
+<li><strong>The cross-artifact review protocol</strong> (a paper’s claims are checked against the code that produced them, not against the model’s intuition about whether they’re “plausible”).</li>
 <li><strong>HIGH-WARN gate-refuse on <code>/commit</code></strong> (Pass 3A I) — a fabricated citation or numerical contradiction blocks the commit even if the model “feels confident.”</li>
 </ul>
 <p>Anthropic’s post is also a useful reminder that running <code>/review-paper --variance N</code> (Pass 2C E) is the empirical answer to “should I trust this output?” — a single point estimate of model quality on a single task hides variance that the template’s adversarial-review patterns surface.</p>
@@ -4488,20 +4499,125 @@ Orchestrator executes the plan end-to-end --- no prompts.</code></pre>
 <h4 data-number="4.8.5.3" class="anchored" data-anchor-id="context-usage-readout"><span class="header-section-number">4.8.5.3</span> Context Usage Readout</h4>
 <p>The status line shows live context usage. Claude Code pipes <code>context_window.used_percentage</code> to the status-line command on every render; <code>.claude/scripts/statusline.sh</code> reads it directly. For the full per-category breakdown, type <code>/context</code>.</p>
 </section>
+<section id="recovery-after-compaction" class="level4" data-number="4.8.5.4">
+<h4 data-number="4.8.5.4" class="anchored" data-anchor-id="recovery-after-compaction"><span class="header-section-number">4.8.5.4</span> Recovery After Compaction</h4>
+<p>If compaction happens mid-task, Claude will automatically see:</p>
+<ol type="1">
+<li><strong>Restoration message</strong> — what plan was active, what task was in progress</li>
+<li><strong>Recovery actions</strong> — read the plan, check git status, continue</li>
+</ol>
+<p>You can also manually point Claude to the right context:</p>
+<blockquote class="blockquote">
+<p>“We just had compaction. Read <code>quality_reports/plans/2026-02-06_translate-lecture5.md</code> and continue from where we left off.”</p>
+</blockquote>
 </section>
-<section id="context-preservation" class="level3" data-number="4.8.6">
-<h3 data-number="4.8.6" class="anchored" data-anchor-id="context-preservation"><span class="header-section-number">4.8.6</span> Context Preservation</h3>
+<section id="distil-before-compaction-compress-session-v1.9.0" class="level4" data-number="4.8.5.5">
+<h4 data-number="4.8.5.5" class="anchored" data-anchor-id="distil-before-compaction-compress-session-v1.9.0"><span class="header-section-number">4.8.5.5</span> Distil before compaction: <code>/compress-session</code> (v1.9.0)</h4>
+<p>Auto-compaction is <em>lossy</em> — it keeps recent turns and drops earlier ones, with no preservation of <em>what was decided</em> mid-session. For long pipelines (long debug sessions, multi-decision refactors, end-of-working-day handoffs), <code>/compress-session</code> is the <strong>distil-not-truncate</strong> alternative: structured note with Active state, Decisions made, Files touched, Open questions, Next actions, and explicitly <strong>Discarded as noise</strong> (failed hypotheses that should NOT carry forward).</p>
+<p><code>/compress-session</code> and <code>/checkpoint</code> are companions, not substitutes:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th></th>
+<th><code>/checkpoint</code></th>
+<th><code>/compress-session</code></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>When</strong></td>
+<td>Natural stop-points (end of day, model switch, collaborator handoff)</td>
+<td>Forced compression (long pipeline, accumulated noise, approaching auto-compact)</td>
+</tr>
+<tr class="even">
+<td><strong>What’s preserved</strong></td>
+<td>Active plan, decisions, file pointers, next actions</td>
+<td>Same, plus explicit “discarded as noise” line</td>
+</tr>
+<tr class="odd">
+<td><strong>Output</strong></td>
+<td><code>quality_reports/checkpoints/</code></td>
+<td><code>quality_reports/session_logs/YYYY-MM-DD_compression_&lt;slug&gt;.md</code></td>
+</tr>
+<tr class="even">
+<td><strong><code>[LEARN]</code> proposals</strong></td>
+<td>Optional</td>
+<td>Always proposes (distillation is when lessons surface)</td>
+</tr>
+</tbody>
+</table>
+<p>The “Discarded as noise” section is the novel contribution: failed hypotheses and dead-end debugging paths are listed explicitly so they do NOT ghost-haunt future sessions. This defends against <a href="https://www.dbreunig.com/2025/06/22/how-contexts-fail-and-how-to-fix-them.html">Drew Breunig’s “context poisoning”</a> failure mode — hallucinated or wrong content from early turns getting quoted by later turns.</p>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>2026 Feature Coverage
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Now that you understand the building blocks, here’s what’s new: Claude Code has added <a href="#sec-effort">effort levels</a> for cost control, <a href="#hooks---automated-enforcement">expanded hook events</a>, <a href="#skill-frontmatter">skill frontmatter fields</a> for fine-grained skill configuration, <a href="#settings---permissions-and-hooks">permission modes</a> for controlling Claude’s autonomy, <a href="#sec-agent-config">advanced agent configuration</a>, plugins, <code>/batch</code> for parallel refactoring, and headless CLI mode. Each is covered in its respective section above.</p>
+</div>
+</div>
+<hr>
+</section>
+</section>
+</section>
+</section>
+<section id="sec-patterns" class="level1" data-number="5">
+<h1 data-number="5"><span class="header-section-number">5</span> Workflow Patterns</h1>
+<p>The first two patterns are <strong>meta-patterns</strong> — they govern how every task flows. Learn these first, then the specific workflows make more sense.</p>
+<section id="pattern-1-plan-first-development" class="level2" data-number="5.1">
+<h2 data-number="5.1" class="anchored" data-anchor-id="pattern-1-plan-first-development"><span class="header-section-number">5.1</span> Pattern 1: Plan-First Development</h2>
+<p>The plan-first pattern ensures that non-trivial tasks begin with thinking, not typing.</p>
+<section id="why-planning-matters" class="level3" data-number="5.1.1">
+<h3 data-number="5.1.1" class="anchored" data-anchor-id="why-planning-matters"><span class="header-section-number">5.1.1</span> Why Planning Matters</h3>
+<p>The most common failure mode in AI-assisted development is not bad code — it is solving the wrong problem, or solving the right problem in a fragile order. Plan-first development forces an explicit design step before any file is touched. Plans are saved to <code>quality_reports/plans/</code> on disk, so they survive <a href="#context-survival-system-advanced">context compaction</a>.</p>
+<p>Without a plan:</p>
+<ul>
+<li>Claude starts editing immediately, discovers a dependency on slide 3 that changes the approach, and has to undo work</li>
+<li>Context compression discards the reasoning behind a design choice, and Claude makes a contradictory decision later</li>
+<li>The user and Claude have different mental models of what “done” looks like</li>
+</ul>
+<p>With a plan:</p>
+<ul>
+<li>The approach is agreed upon before any edits happen</li>
+<li>The plan is saved to disk, so it survives compression and session boundaries</li>
+<li>Implementation has a checklist to follow, reducing drift</li>
+</ul>
+</section>
+<section id="the-protocol" class="level3" data-number="5.1.2">
+<h3 data-number="5.1.2" class="anchored" data-anchor-id="the-protocol"><span class="header-section-number">5.1.2</span> The Protocol</h3>
+<pre><code>Non-trivial task arrives
+  |
+  +-- Step 1: Claude enters plan mode (automatic, or say &quot;plan this first&quot;)
+  +-- Step 2: Draft plan (approach, files, verification)
+  +-- Step 3: Save to quality_reports/plans/YYYY-MM-DD_description.md
+  +-- Step 4: Present plan to user
+  +-- Step 5: User approves (or revises)
+  +-- Step 6: Save initial session log (capture context while fresh)
+  +-- Step 7: Orchestrator takes over (see Pattern 2)
+  +-- Step 8: Update session log + plan status to COMPLETED</code></pre>
+</section>
+<section id="context-preservation" class="level3" data-number="5.1.3">
+<h3 data-number="5.1.3" class="anchored" data-anchor-id="context-preservation"><span class="header-section-number">5.1.3</span> Context Preservation</h3>
 <p>Plans are saved to disk specifically so they survive context compression. The rule: <strong>avoid <code>/clear</code></strong> — prefer auto-compression. Use <code>/clear</code> only when context is genuinely polluted.</p>
 <p>For details on how the system automatically preserves and restores context during compaction, see <a href="#context-survival-system-advanced">Context Survival System</a> in the Building Blocks section.</p>
 </section>
-<section id="session-logging" class="level3" data-number="4.8.7">
-<h3 data-number="4.8.7" class="anchored" data-anchor-id="session-logging"><span class="header-section-number">4.8.7</span> Session Logging</h3>
+<section id="session-logging" class="level3" data-number="5.1.4">
+<h3 data-number="5.1.4" class="anchored" data-anchor-id="session-logging"><span class="header-section-number">5.1.4</span> Session Logging</h3>
 <p>Session logs (<code>quality_reports/session_logs/YYYY-MM-DD_description.md</code>) are a running record of <em>why</em> things happened. They have <strong>three distinct behaviors</strong>, each solving a different problem:</p>
 <p><strong>After plan approval</strong> — create the log with the goal, plan summary, and rationale for the chosen approach (including rejected alternatives). This captures decisions while context is richest. If you wait, auto-compression may discard the reasoning.</p>
 <p><strong>During implementation</strong> — append to the log as you work. Every time a design decision is made, a problem is discovered, or the approach deviates from the plan, write a 1-3 line entry immediately. This is the most important behavior: context gets compressed as the session progresses, and decisions that live only in the conversation will be lost.</p>
 <p><strong>At session end</strong> — add a final section with what was accomplished, open questions, and unresolved issues.</p>
 <div class="callout callout-style-default callout-note callout-titled">
-<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-25-contents" aria-controls="callout-25" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-26-contents" aria-controls="callout-26" aria-expanded="false" aria-label="Toggle callout">
 <div class="callout-icon-container">
 <i class="callout-icon"></i>
 </div>
@@ -4510,7 +4626,7 @@ Orchestrator executes the plan end-to-end --- no prompts.</code></pre>
 </div>
 <div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
 </div>
-<div id="callout-25" class="callout-25-contents callout-collapse collapse">
+<div id="callout-26" class="callout-26-contents callout-collapse collapse">
 <div class="callout-body-container callout-body">
 <p><strong>Git records what; session logs record why.</strong> A commit message says “Update Lecture 5 TikZ diagrams.” A session log says “Redesigned the TWFE decomposition diagram because the DA challenge revealed students couldn’t trace the path from weights to bias. Considered a table format but chose a flow diagram because it shows directionality.”</p>
 <p><strong>Incremental logging is the key.</strong> A 4-hour session that only logs at the start and end loses everything in the middle. Appending decisions as they happen means auto-compression can never erase them — they are already on disk.</p>
@@ -4519,7 +4635,7 @@ Orchestrator executes the plan end-to-end --- no prompts.</code></pre>
 </div>
 <p>Claude writes all three log entries automatically — no need to ask.</p>
 <div class="callout callout-style-default callout-tip callout-titled">
-<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-26-contents" aria-controls="callout-26" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-27-contents" aria-controls="callout-27" aria-expanded="false" aria-label="Toggle callout">
 <div class="callout-icon-container">
 <i class="callout-icon"></i>
 </div>
@@ -4528,7 +4644,7 @@ Orchestrator executes the plan end-to-end --- no prompts.</code></pre>
 </div>
 <div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
 </div>
-<div id="callout-26" class="callout-26-contents callout-collapse collapse">
+<div id="callout-27" class="callout-27-contents callout-collapse collapse">
 <div class="callout-body-container callout-body">
 <p>For multi-project academics, start each week by asking Claude to read all session logs from the past week and synthesize a status report with priorities and open questions. The session log infrastructure already captures what you need — the weekly review is just a synthesis prompt: <em>“Read all session logs from this week. Summarize: what was accomplished, what’s blocked, what should I prioritize next?”</em></p>
 </div>
@@ -4536,15 +4652,15 @@ Orchestrator executes the plan end-to-end --- no prompts.</code></pre>
 </div>
 </section>
 </section>
-<section id="pattern-2-contractor-mode-orchestrator" class="level2" data-number="4.9">
-<h2 data-number="4.9" class="anchored" data-anchor-id="pattern-2-contractor-mode-orchestrator"><span class="header-section-number">4.9</span> Pattern 2: Contractor Mode (Orchestrator)</h2>
+<section id="pattern-2-contractor-mode-orchestrator" class="level2" data-number="5.2">
+<h2 data-number="5.2" class="anchored" data-anchor-id="pattern-2-contractor-mode-orchestrator"><span class="header-section-number">5.2</span> Pattern 2: Contractor Mode (Orchestrator)</h2>
 <p>Once a plan is approved, the orchestrator takes over. It is the natural continuation of Pattern 1: the plan says <em>what</em>, the orchestrator handles <em>how</em> — autonomously.</p>
-<section id="the-mental-model" class="level3" data-number="4.9.1">
-<h3 data-number="4.9.1" class="anchored" data-anchor-id="the-mental-model"><span class="header-section-number">4.9.1</span> The Mental Model</h3>
+<section id="the-mental-model" class="level3" data-number="5.2.1">
+<h3 data-number="5.2.1" class="anchored" data-anchor-id="the-mental-model"><span class="header-section-number">5.2.1</span> The Mental Model</h3>
 <p>Think of the orchestrator as a <strong>general contractor</strong>. You are the client. You describe what you want. The plan-first protocol is the blueprint phase. Once you approve the blueprint, the contractor takes over: hires the right specialists (agents), inspects their work (verification), sends them back to fix issues (review-fix loop), and only calls you when the job passes inspection (quality gates).</p>
 </section>
-<section id="the-loop" class="level3" data-number="4.9.2">
-<h3 data-number="4.9.2" class="anchored" data-anchor-id="the-loop"><span class="header-section-number">4.9.2</span> The Loop</h3>
+<section id="the-loop" class="level3" data-number="5.2.2">
+<h3 data-number="5.2.2" class="anchored" data-anchor-id="the-loop"><span class="header-section-number">5.2.2</span> The Loop</h3>
 <pre><code>User: &quot;Translate Lecture 5 to Quarto&quot;
   |
   |-- Plan-first (Pattern 1): draft plan, save to disk, get approval
@@ -4581,8 +4697,8 @@ Orchestrator executes the plan end-to-end --- no prompts.</code></pre>
               NO  -&gt; Loop to Step 3 in fresh context
                      (loop-until-dry; 5-round cap is a fallback only)</code></pre>
 </section>
-<section id="agent-selection" class="level3" data-number="4.9.3">
-<h3 data-number="4.9.3" class="anchored" data-anchor-id="agent-selection"><span class="header-section-number">4.9.3</span> Agent Selection</h3>
+<section id="agent-selection" class="level3" data-number="5.2.3">
+<h3 data-number="5.2.3" class="anchored" data-anchor-id="agent-selection"><span class="header-section-number">5.2.3</span> Agent Selection</h3>
 <p>The orchestrator selects agents based on which files were touched:</p>
 <table class="caption-top table">
 <thead>
@@ -4624,16 +4740,16 @@ Orchestrator executes the plan end-to-end --- no prompts.</code></pre>
 </table>
 <p>Agents that are independent of each other run in parallel. The quarto-critic runs after other agents because it may need their context.</p>
 </section>
-<section id="just-do-it-mode" class="level3" data-number="4.9.4">
-<h3 data-number="4.9.4" class="anchored" data-anchor-id="just-do-it-mode"><span class="header-section-number">4.9.4</span> “Just Do It” Mode</h3>
+<section id="just-do-it-mode" class="level3" data-number="5.2.4">
+<h3 data-number="5.2.4" class="anchored" data-anchor-id="just-do-it-mode"><span class="header-section-number">5.2.4</span> “Just Do It” Mode</h3>
 <p>Sometimes you do not want to approve the final result — you just want it done:</p>
 <blockquote class="blockquote">
 <p>“Translate Lecture 5 to Quarto. Just do it.”</p>
 </blockquote>
 <p>In this mode, the orchestrator still runs the full fan-out → reduce → judge → loop-until-dry runtime (quality is non-negotiable) and skips the final approval pause for the current skill. It does <strong>not</strong> auto-commit: “just do it” is never commit authorization — commits require an explicit <code>/commit</code> or unambiguous request. It still presents the summary so you can see what was done.</p>
 </section>
-<section id="relationship-to-existing-skills" class="level3" data-number="4.9.5">
-<h3 data-number="4.9.5" class="anchored" data-anchor-id="relationship-to-existing-skills"><span class="header-section-number">4.9.5</span> Relationship to Existing Skills</h3>
+<section id="relationship-to-existing-skills" class="level3" data-number="5.2.5">
+<h3 data-number="5.2.5" class="anchored" data-anchor-id="relationship-to-existing-skills"><span class="header-section-number">5.2.5</span> Relationship to Existing Skills</h3>
 <p>The orchestrator does NOT replace skills. It coordinates them:</p>
 <ul>
 <li><code>/qa-quarto</code> remains available as a standalone adversarial QA loop</li>
@@ -4642,7 +4758,7 @@ Orchestrator executes the plan end-to-end --- no prompts.</code></pre>
 </ul>
 <p>The difference: when you invoke a skill directly, it runs its specific workflow. The orchestrator runtime lives <em>inside</em> each skill — there is no repo-wide orchestrator that activates on its own or chains skills together. A skill is always user- or skill-initiated; nothing fires the runtime unattended.</p>
 <div class="callout callout-style-default callout-tip callout-titled">
-<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-27-contents" aria-controls="callout-27" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-28-contents" aria-controls="callout-28" aria-expanded="false" aria-label="Toggle callout">
 <div class="callout-icon-container">
 <i class="callout-icon"></i>
 </div>
@@ -4651,7 +4767,7 @@ Orchestrator executes the plan end-to-end --- no prompts.</code></pre>
 </div>
 <div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
 </div>
-<div id="callout-27" class="callout-27-contents callout-collapse collapse">
+<div id="callout-28" class="callout-28-contents callout-collapse collapse">
 <div class="callout-body-container callout-body">
 <p><strong>Natural-language task</strong> → Claude picks a skill: “Translate Lecture 5 to Quarto” → Claude invokes <code>/translate-to-quarto</code>, and that skill runs the orchestrator pattern (translate → verify → review → fix → score) internally.</p>
 <p><strong>Explicit skill call:</strong> <code>/qa-quarto Lecture5</code> — you specifically want the adversarial critic-fixer loop, nothing else.</p>
@@ -4661,8 +4777,8 @@ Orchestrator executes the plan end-to-end --- no prompts.</code></pre>
 </div>
 </section>
 </section>
-<section id="pattern-3-creating-a-new-lecture" class="level2" data-number="4.10">
-<h2 data-number="4.10" class="anchored" data-anchor-id="pattern-3-creating-a-new-lecture"><span class="header-section-number">4.10</span> Pattern 3: Creating a New Lecture</h2>
+<section id="pattern-3-creating-a-new-lecture" class="level2" data-number="5.3">
+<h2 data-number="5.3" class="anchored" data-anchor-id="pattern-3-creating-a-new-lecture"><span class="header-section-number">5.3</span> Pattern 3: Creating a New Lecture</h2>
 <p>The <code>/create-lecture</code> skill guides you through a structured lecture creation workflow — from gathering source material to deploying polished slides:</p>
 <pre><code>/create-lecture
   |
@@ -4697,8 +4813,8 @@ Orchestrator executes the plan end-to-end --- no prompts.</code></pre>
 </div>
 </div>
 </section>
-<section id="pattern-4-translating-beamer-to-quarto" class="level2" data-number="4.11">
-<h2 data-number="4.11" class="anchored" data-anchor-id="pattern-4-translating-beamer-to-quarto"><span class="header-section-number">4.11</span> Pattern 4: Translating Beamer to Quarto</h2>
+<section id="pattern-4-translating-beamer-to-quarto" class="level2" data-number="5.4">
+<h2 data-number="5.4" class="anchored" data-anchor-id="pattern-4-translating-beamer-to-quarto"><span class="header-section-number">5.4</span> Pattern 4: Translating Beamer to Quarto</h2>
 <p>Translation preserves all content while adapting format, converting TikZ to SVG and ggplot to interactive Plotly charts:</p>
 <pre><code>/translate-to-quarto Lecture5_Topic.tex
   |
@@ -4712,8 +4828,8 @@ Orchestrator executes the plan end-to-end --- no prompts.</code></pre>
         +-- Critic: re-audits
         +-- ... (loop-until-dry: converge after 2 dry rounds; 5-round cap is a fallback)</code></pre>
 </section>
-<section id="pattern-5-replication-first-coding" class="level2" data-number="4.12">
-<h2 data-number="4.12" class="anchored" data-anchor-id="pattern-5-replication-first-coding"><span class="header-section-number">4.12</span> Pattern 5: Replication-First Coding</h2>
+<section id="pattern-5-replication-first-coding" class="level2" data-number="5.5">
+<h2 data-number="5.5" class="anchored" data-anchor-id="pattern-5-replication-first-coding"><span class="header-section-number">5.5</span> Pattern 5: Replication-First Coding</h2>
 <p>When working with papers that have replication packages:</p>
 <pre><code>Phase 1: Inventory original code
   +-- Record &quot;gold standard&quot; numbers (Table X, Column Y = Z.ZZ)
@@ -4758,8 +4874,8 @@ Phase 4: Only then extend
 </div>
 </div>
 </section>
-<section id="pattern-6-multi-agent-review" class="level2" data-number="4.13">
-<h2 data-number="4.13" class="anchored" data-anchor-id="pattern-6-multi-agent-review"><span class="header-section-number">4.13</span> Pattern 6: Multi-Agent Review</h2>
+<section id="pattern-6-multi-agent-review" class="level2" data-number="5.6">
+<h2 data-number="5.6" class="anchored" data-anchor-id="pattern-6-multi-agent-review"><span class="header-section-number">5.6</span> Pattern 6: Multi-Agent Review</h2>
 <p>The <code>/slide-excellence</code> skill runs up to 6 <a href="#agents---specialized-reviewers">specialized agents</a> in parallel:</p>
 <pre><code>/slide-excellence Lecture5_Topic.tex
   |
@@ -4772,21 +4888,21 @@ Phase 4: Only then extend
   |
   +-- Synthesize: Combined quality score + prioritized fix list</code></pre>
 </section>
-<section id="pattern-7-self-improvement-loop" class="level2" data-number="4.14">
-<h2 data-number="4.14" class="anchored" data-anchor-id="pattern-7-self-improvement-loop"><span class="header-section-number">4.14</span> Pattern 7: Self-Improvement Loop</h2>
+<section id="pattern-7-self-improvement-loop" class="level2" data-number="5.7">
+<h2 data-number="5.7" class="anchored" data-anchor-id="pattern-7-self-improvement-loop"><span class="header-section-number">5.7</span> Pattern 7: Self-Improvement Loop</h2>
 <p>There are two levels of self-improvement: <strong>quick corrections</strong> via <code>[LEARN]</code> tags and <strong>full skill extraction</strong> via <code>/learn</code>.</p>
-<section id="quick-corrections-learn-tags" class="level3" data-number="4.14.1">
-<h3 data-number="4.14.1" class="anchored" data-anchor-id="quick-corrections-learn-tags"><span class="header-section-number">4.14.1</span> Quick Corrections: [LEARN] Tags</h3>
+<section id="quick-corrections-learn-tags" class="level3" data-number="5.7.1">
+<h3 data-number="5.7.1" class="anchored" data-anchor-id="quick-corrections-learn-tags"><span class="header-section-number">5.7.1</span> Quick Corrections: [LEARN] Tags</h3>
 <p>Every correction gets tagged for future reference in MEMORY.md:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb30"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="fu">## Corrections Log</span></span>
-<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span><span class="co">[</span><span class="ot">LEARN:notation</span><span class="co">]</span> T_t = 1{t=2} is deterministic -&gt; use T_i in {1,2}</span>
-<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span><span class="co">[</span><span class="ot">LEARN:citation</span><span class="co">]</span> Post-LASSO is Belloni (2013), NOT Belloni (2014)</span>
-<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span><span class="co">[</span><span class="ot">LEARN:r-code</span><span class="co">]</span> Package X: ALWAYS include intercept in design matrix</span>
-<span id="cb30-5"><a href="#cb30-5" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span><span class="co">[</span><span class="ot">LEARN:workflow</span><span class="co">]</span> Every Beamer edit must auto-sync to Quarto</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb31"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="fu">## Corrections Log</span></span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span><span class="co">[</span><span class="ot">LEARN:notation</span><span class="co">]</span> T_t = 1{t=2} is deterministic -&gt; use T_i in {1,2}</span>
+<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span><span class="co">[</span><span class="ot">LEARN:citation</span><span class="co">]</span> Post-LASSO is Belloni (2013), NOT Belloni (2014)</span>
+<span id="cb31-4"><a href="#cb31-4" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span><span class="co">[</span><span class="ot">LEARN:r-code</span><span class="co">]</span> Package X: ALWAYS include intercept in design matrix</span>
+<span id="cb31-5"><a href="#cb31-5" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span><span class="co">[</span><span class="ot">LEARN:workflow</span><span class="co">]</span> Every Beamer edit must auto-sync to Quarto</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>These tags are searchable and persist across sessions. When Claude encounters a similar situation, it checks memory first.</p>
 </section>
-<section id="automated-skill-capture-learn" class="level3" data-number="4.14.2">
-<h3 data-number="4.14.2" class="anchored" data-anchor-id="automated-skill-capture-learn"><span class="header-section-number">4.14.2</span> Automated Skill Capture: /learn</h3>
+<section id="automated-skill-capture-learn" class="level3" data-number="5.7.2">
+<h3 data-number="5.7.2" class="anchored" data-anchor-id="automated-skill-capture-learn"><span class="header-section-number">5.7.2</span> Automated Skill Capture: /learn</h3>
 <p>For discoveries that deserve more than a one-line tag, use <code>/learn</code> to create a full skill:</p>
 <pre><code>/learn fixest-missing-covariate-handling</code></pre>
 <p>The <code>/learn</code> skill guides you through a 4-phase workflow:</p>
@@ -4810,8 +4926,8 @@ Phase 4: QUALITY GATE
   • Solution verified to work?
   • Specific enough to be actionable?
   • General enough to be reusable?</code></pre>
-<section id="when-to-use-learn" class="level4" data-number="4.14.2.1">
-<h4 data-number="4.14.2.1" class="anchored" data-anchor-id="when-to-use-learn"><span class="header-section-number">4.14.2.1</span> When to Use /learn</h4>
+<section id="when-to-use-learn" class="level4" data-number="5.7.2.1">
+<h4 data-number="5.7.2.1" class="anchored" data-anchor-id="when-to-use-learn"><span class="header-section-number">5.7.2.1</span> When to Use /learn</h4>
 <p>The context monitor suggests <code>/learn</code> at 40%, 55%, and 65% context usage. Consider extracting a skill when you encounter:</p>
 <table class="caption-top table">
 <thead>
@@ -4848,8 +4964,8 @@ Phase 4: QUALITY GATE
 </tbody>
 </table>
 </section>
-<section id="skill-vs.-learn-tag" class="level4" data-number="4.14.2.2">
-<h4 data-number="4.14.2.2" class="anchored" data-anchor-id="skill-vs.-learn-tag"><span class="header-section-number">4.14.2.2</span> Skill vs. [LEARN] Tag</h4>
+<section id="skill-vs.-learn-tag" class="level4" data-number="5.7.2.2">
+<h4 data-number="5.7.2.2" class="anchored" data-anchor-id="skill-vs.-learn-tag"><span class="header-section-number">5.7.2.2</span> Skill vs. [LEARN] Tag</h4>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 68%">
@@ -4884,8 +5000,8 @@ Phase 4: QUALITY GATE
 </section>
 </section>
 </section>
-<section id="pattern-8-devils-advocate" class="level2" data-number="4.15">
-<h2 data-number="4.15" class="anchored" data-anchor-id="pattern-8-devils-advocate"><span class="header-section-number">4.15</span> Pattern 8: Devil’s Advocate</h2>
+<section id="pattern-8-devils-advocate" class="level2" data-number="5.8">
+<h2 data-number="5.8" class="anchored" data-anchor-id="pattern-8-devils-advocate"><span class="header-section-number">5.8</span> Pattern 8: Devil’s Advocate</h2>
 <p>At any design decision, invoke the Devil’s Advocate:</p>
 <blockquote class="blockquote">
 <p>“Create a Devil’s Advocate. Have it challenge this slide design with 5-7 specific pedagogical questions. Work through each challenge and tell me what survives.”</p>
@@ -4899,7 +5015,7 @@ Phase 4: QUALITY GATE
 <li>Cognitive load issues</li>
 </ul>
 <div class="callout callout-style-default callout-tip callout-titled">
-<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-31-contents" aria-controls="callout-31" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-32-contents" aria-controls="callout-32" aria-expanded="false" aria-label="Toggle callout">
 <div class="callout-icon-container">
 <i class="callout-icon"></i>
 </div>
@@ -4908,7 +5024,7 @@ Phase 4: QUALITY GATE
 </div>
 <div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
 </div>
-<div id="callout-31" class="callout-31-contents callout-collapse collapse">
+<div id="callout-32" class="callout-32-contents callout-collapse collapse">
 <div class="callout-body-container callout-body">
 <p>A stronger variant: when Claude reviews its own work in the same conversation, it suffers <strong>confirmation bias</strong> — it has internalized its own reasoning and will systematically find the work acceptable. The fix: spawn a new agent via the Task tool with NO access to the original conversation. Give it only the artifact and a critique prompt. The fresh agent has no sunk cost in the work and will be ruthless.</p>
 <blockquote class="blockquote">
@@ -4919,14 +5035,14 @@ Phase 4: QUALITY GATE
 </div>
 </div>
 </section>
-<section id="sec-research-workflows" class="level2" data-number="4.16">
-<h2 data-number="4.16" class="anchored" data-anchor-id="sec-research-workflows"><span class="header-section-number">4.16</span> Research Workflows</h2>
+<section id="sec-research-workflows" class="level2" data-number="5.9">
+<h2 data-number="5.9" class="anchored" data-anchor-id="sec-research-workflows"><span class="header-section-number">5.9</span> Research Workflows</h2>
 <p>Patterns 1–8 apply broadly, with course materials as the primary example. The next four patterns are designed for <strong>research projects</strong> — papers, simulations, and empirical analysis — where the rhythm is different: ideas are uncertain, experiments may fail, and code is often written to answer a question rather than to ship. Patterns 13–14 then extend the foundation to reproducibility standards and presentation rhetoric.</p>
-<section id="pattern-9-parallel-agents" class="level3" data-number="4.16.1">
-<h3 data-number="4.16.1" class="anchored" data-anchor-id="pattern-9-parallel-agents"><span class="header-section-number">4.16.1</span> Pattern 9: Parallel Agents for Research Tasks</h3>
+<section id="pattern-9-parallel-agents" class="level3" data-number="5.9.1">
+<h3 data-number="5.9.1" class="anchored" data-anchor-id="pattern-9-parallel-agents"><span class="header-section-number">5.9.1</span> Pattern 9: Parallel Agents for Research Tasks</h3>
 <p>Claude Code can spawn <strong>multiple agents simultaneously</strong> using the Task tool. This is not limited to review — you can use it for any research or analysis task where independent subtasks can run at the same time.</p>
-<section id="when-to-use-parallel-agents" class="level4" data-number="4.16.1.1">
-<h4 data-number="4.16.1.1" class="anchored" data-anchor-id="when-to-use-parallel-agents"><span class="header-section-number">4.16.1.1</span> When to Use Parallel Agents</h4>
+<section id="when-to-use-parallel-agents" class="level4" data-number="5.9.1.1">
+<h4 data-number="5.9.1.1" class="anchored" data-anchor-id="when-to-use-parallel-agents"><span class="header-section-number">5.9.1.1</span> When to Use Parallel Agents</h4>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 21%">
@@ -4969,8 +5085,8 @@ Phase 4: QUALITY GATE
 </tbody>
 </table>
 </section>
-<section id="how-it-works-1" class="level4" data-number="4.16.1.2">
-<h4 data-number="4.16.1.2" class="anchored" data-anchor-id="how-it-works-1"><span class="header-section-number">4.16.1.2</span> How It Works</h4>
+<section id="how-it-works-1" class="level4" data-number="5.9.1.2">
+<h4 data-number="5.9.1.2" class="anchored" data-anchor-id="how-it-works-1"><span class="header-section-number">5.9.1.2</span> How It Works</h4>
 <p>You do not need to manage this manually. Skills that implement the orchestrator pattern (<code>/create-lecture</code>, <code>/review-paper --peer</code>, <code>/slide-excellence</code>, etc.) can recognize independent subtasks within their scope and spawn parallel subagents via <code>context: fork</code> — both during implementation (Step 1) and review (Step 3). For example, when <code>/slide-excellence</code> runs on a deck, it spawns the visual / pedagogy / proofread agents in parallel; when <code>/review-paper --peer</code> runs, it spawns the two referees in parallel. The parallelism is built into the skill’s logic, not into a repo-wide daemon.</p>
 <p>You can also request parallelism explicitly:</p>
 <blockquote class="blockquote">
@@ -4978,20 +5094,20 @@ Phase 4: QUALITY GATE
 </blockquote>
 <p>Either way, Claude spawns up to 3 Task agents, each processing one paper simultaneously, then synthesizes the results.</p>
 </section>
-<section id="long-running-tasks-the-monitor-tool-apr-2026" class="level4" data-number="4.16.1.3">
-<h4 data-number="4.16.1.3" class="anchored" data-anchor-id="long-running-tasks-the-monitor-tool-apr-2026"><span class="header-section-number">4.16.1.3</span> Long-running tasks: the Monitor tool (Apr 2026)</h4>
+<section id="long-running-tasks-the-monitor-tool-apr-2026" class="level4" data-number="5.9.1.3">
+<h4 data-number="5.9.1.3" class="anchored" data-anchor-id="long-running-tasks-the-monitor-tool-apr-2026"><span class="header-section-number">5.9.1.3</span> Long-running tasks: the Monitor tool (Apr 2026)</h4>
 <p>For genuinely long jobs — a 30-minute R fit, a <code>/audit-reproducibility</code> batch over many tables, a Quarto render of a 200-slide deck — the <strong>Monitor tool</strong> (Apr 2026 Week 15) lets Claude tail a background process’s stdout in real time and react when something interesting happens. The pattern: launch the long job in the background (Bash with <code>run_in_background: true</code>), then ask Claude to monitor until a condition fires (error, milestone, finish). No polling loop, no sleep cycles. Useful inside <code>/data-analysis</code> for the regression step and inside <code>/audit-reproducibility</code> when re-running the whole script suite.</p>
 </section>
-<section id="watching-parallel-agents-claude-agents-may-2026" class="level4" data-number="4.16.1.4">
-<h4 data-number="4.16.1.4" class="anchored" data-anchor-id="watching-parallel-agents-claude-agents-may-2026"><span class="header-section-number">4.16.1.4</span> Watching parallel agents: <code>claude agents</code> (May 2026)</h4>
+<section id="watching-parallel-agents-claude-agents-may-2026" class="level4" data-number="5.9.1.4">
+<h4 data-number="5.9.1.4" class="anchored" data-anchor-id="watching-parallel-agents-claude-agents-may-2026"><span class="header-section-number">5.9.1.4</span> Watching parallel agents: <code>claude agents</code> (May 2026)</h4>
 <p>When several review agents run in parallel (the <code>/review-paper --peer</code> editor + 2 referees, or <code>/slide-excellence</code>’s visual + pedagogy + proofread fan-out), use <strong><code>claude agents</code></strong> (Week 20, v2.1.139) to watch them on a single screen. Replaces the old workflow of opening one terminal per agent. See the Anthropic Utilities section below for the full description.</p>
 </section>
-<section id="agent-debates" class="level4" data-number="4.16.1.5">
-<h4 data-number="4.16.1.5" class="anchored" data-anchor-id="agent-debates"><span class="header-section-number">4.16.1.5</span> Agent Debates</h4>
+<section id="agent-debates" class="level4" data-number="5.9.1.5">
+<h4 data-number="5.9.1.5" class="anchored" data-anchor-id="agent-debates"><span class="header-section-number">5.9.1.5</span> Agent Debates</h4>
 <p>A powerful variant: give each parallel agent a <strong>distinct methodological perspective</strong> and have them argue. Instead of asking “which estimator should I use?”, spawn 3 agents — one advocates for DiD, one for synthetic control, one for RDD — each arguing why their approach fits your research question best and critiquing the others. Synthesize the debate into a decision matrix. This produces genuinely diverse perspectives that a single conversation cannot, because each agent commits fully to its position.</p>
 </section>
-<section id="practical-limits" class="level4" data-number="4.16.1.6">
-<h4 data-number="4.16.1.6" class="anchored" data-anchor-id="practical-limits"><span class="header-section-number">4.16.1.6</span> Practical Limits</h4>
+<section id="practical-limits" class="level4" data-number="5.9.1.6">
+<h4 data-number="5.9.1.6" class="anchored" data-anchor-id="practical-limits"><span class="header-section-number">5.9.1.6</span> Practical Limits</h4>
 <ul>
 <li><strong>3 agents</strong> is the sweet spot. More than that increases overhead without proportional speedup.</li>
 <li>Agents are <strong>independent</strong> — they cannot see each other’s work. If task B depends on task A’s output, they must run sequentially.</li>
@@ -5012,15 +5128,15 @@ Phase 4: QUALITY GATE
 </div>
 </section>
 </section>
-<section id="pattern-10-exploration" class="level3" data-number="4.16.2">
-<h3 data-number="4.16.2" class="anchored" data-anchor-id="pattern-10-exploration"><span class="header-section-number">4.16.2</span> Pattern 10: Research Exploration Workflow</h3>
+<section id="pattern-10-exploration" class="level3" data-number="5.9.2">
+<h3 data-number="5.9.2" class="anchored" data-anchor-id="pattern-10-exploration"><span class="header-section-number">5.9.2</span> Pattern 10: Research Exploration Workflow</h3>
 <p>The <strong>exploration workflow</strong> provides a structured sandbox for experimental work.</p>
-<section id="the-problem-1" class="level4" data-number="4.16.2.1">
-<h4 data-number="4.16.2.1" class="anchored" data-anchor-id="the-problem-1"><span class="header-section-number">4.16.2.1</span> The Problem</h4>
+<section id="the-problem-1" class="level4" data-number="5.9.2.1">
+<h4 data-number="5.9.2.1" class="anchored" data-anchor-id="the-problem-1"><span class="header-section-number">5.9.2.1</span> The Problem</h4>
 <p>Without structure, experimental code scatters across the repository: analysis scripts in <code>scripts/</code>, test files in root, comparison documents in <code>quality_reports/</code>. After a week of exploration, the repo is cluttered with files that may or may not be useful, and nobody remembers which version was the good one.</p>
 </section>
-<section id="the-solution-exploration-folder" class="level4" data-number="4.16.2.2">
-<h4 data-number="4.16.2.2" class="anchored" data-anchor-id="the-solution-exploration-folder"><span class="header-section-number">4.16.2.2</span> The Solution: Exploration Folder</h4>
+<section id="the-solution-exploration-folder" class="level4" data-number="5.9.2.2">
+<h4 data-number="5.9.2.2" class="anchored" data-anchor-id="the-solution-exploration-folder"><span class="header-section-number">5.9.2.2</span> The Solution: Exploration Folder</h4>
 <p>All experimental work goes into <code>explorations/</code> first:</p>
 <pre><code>explorations/
 ├── [active-project]/
@@ -5032,8 +5148,8 @@ Phase 4: QUALITY GATE
     ├── completed_[name]/   # Graduated to production
     └── abandoned_[name]/   # Documented why stopped</code></pre>
 </section>
-<section id="fast-track-vs.-plan-first" class="level4" data-number="4.16.2.3">
-<h4 data-number="4.16.2.3" class="anchored" data-anchor-id="fast-track-vs.-plan-first"><span class="header-section-number">4.16.2.3</span> Fast-Track vs. Plan-First</h4>
+<section id="fast-track-vs.-plan-first" class="level4" data-number="5.9.2.3">
+<h4 data-number="5.9.2.3" class="anchored" data-anchor-id="fast-track-vs.-plan-first"><span class="header-section-number">5.9.2.3</span> Fast-Track vs. Plan-First</h4>
 <p>The decision tree is simple:</p>
 <table class="caption-top table">
 <thead>
@@ -5063,8 +5179,8 @@ Phase 4: QUALITY GATE
 </table>
 <p>Fast-Track explorations skip formal planning. Instead, a 2-minute <strong>research value check</strong> gates the work: “Does this improve the paper/slides/analysis?” If the answer is “maybe”, explore. If “no”, skip. If “yes”, use Plan-First rigor.</p>
 </section>
-<section id="the-lifecycle" class="level4" data-number="4.16.2.4">
-<h4 data-number="4.16.2.4" class="anchored" data-anchor-id="the-lifecycle"><span class="header-section-number">4.16.2.4</span> The Lifecycle</h4>
+<section id="the-lifecycle" class="level4" data-number="5.9.2.4">
+<h4 data-number="5.9.2.4" class="anchored" data-anchor-id="the-lifecycle"><span class="header-section-number">5.9.2.4</span> The Lifecycle</h4>
 <pre><code>Research value check (2 min)
   ↓
 Create explorations/[project]/ (5 min)
@@ -5077,17 +5193,17 @@ Decision point (1-2 hours):
   └── Abandon → Archive with brief explanation</code></pre>
 <p>The <strong>kill switch</strong> is explicit: at any point, you can stop, archive with a one-paragraph explanation, and move on. No guilt, no sunk cost. See <code>.claude/rules/exploration-folder-protocol.md</code> and <code>.claude/rules/exploration-fast-track.md</code> for the full protocols.</p>
 </section>
-<section id="simplified-orchestrator-for-research" class="level4" data-number="4.16.2.5">
-<h4 data-number="4.16.2.5" class="anchored" data-anchor-id="simplified-orchestrator-for-research"><span class="header-section-number">4.16.2.5</span> Simplified Orchestrator for Research</h4>
+<section id="simplified-orchestrator-for-research" class="level4" data-number="5.9.2.5">
+<h4 data-number="5.9.2.5" class="anchored" data-anchor-id="simplified-orchestrator-for-research"><span class="header-section-number">5.9.2.5</span> Simplified Orchestrator for Research</h4>
 <p>The full orchestrator (Pattern 2) is designed for course materials with multi-agent review loops. For research projects, the <strong>simple variant</strong> strips this down to: implement → verify → score → done. No multi-round reviews, no parallel agent spawning. This lives in its own path-scoped rule (<code>.claude/rules/orchestrator-research.md</code>) that loads only when working on R scripts or explorations.</p>
 </section>
-<section id="merge-only-quality-reporting" class="level4" data-number="4.16.2.6">
-<h4 data-number="4.16.2.6" class="anchored" data-anchor-id="merge-only-quality-reporting"><span class="header-section-number">4.16.2.6</span> Merge-Only Quality Reporting</h4>
+<section id="merge-only-quality-reporting" class="level4" data-number="5.9.2.6">
+<h4 data-number="5.9.2.6" class="anchored" data-anchor-id="merge-only-quality-reporting"><span class="header-section-number">5.9.2.6</span> Merge-Only Quality Reporting</h4>
 <p>In research projects, commits are frequent and incremental. Generating a quality report for each commit creates noise. Instead, quality reports are generated <strong>only at merge time</strong> — a permanent snapshot of what was merged and why. Session logs capture the ongoing reasoning. See <code>.claude/rules/session-logging.md</code>.</p>
 </section>
 </section>
-<section id="pattern-11-research-skills" class="level3" data-number="4.16.3">
-<h3 data-number="4.16.3" class="anchored" data-anchor-id="pattern-11-research-skills"><span class="header-section-number">4.16.3</span> Pattern 11: Research Skills</h3>
+<section id="pattern-11-research-skills" class="level3" data-number="5.9.3">
+<h3 data-number="5.9.3" class="anchored" data-anchor-id="pattern-11-research-skills"><span class="header-section-number">5.9.3</span> Pattern 11: Research Skills</h3>
 <p>Five skills support the research workflow beyond slide development:</p>
 <table class="caption-top table">
 <colgroup>
@@ -5192,8 +5308,8 @@ Decision point (1-2 hours):
 <p>R&amp;R continuation is built in: <code>--r2</code> / <code>--r3</code> for response-to-referees rounds; <code>--stress</code> for a hostile-editor stress test. See <code>.claude/references/discipline-cards.md</code> for econ + poli-sci defaults (paper-type frequency, dominant journals, preregistration norms, code conventions). Forkers extend for psych / sociology / public-health.</p>
 </div>
 </div>
-<section id="the-research-lifecycle-as-a-dependency-graph" class="level4" data-number="4.16.3.1">
-<h4 data-number="4.16.3.1" class="anchored" data-anchor-id="the-research-lifecycle-as-a-dependency-graph"><span class="header-section-number">4.16.3.1</span> The Research Lifecycle as a Dependency Graph</h4>
+<section id="the-research-lifecycle-as-a-dependency-graph" class="level4" data-number="5.9.3.1">
+<h4 data-number="5.9.3.1" class="anchored" data-anchor-id="the-research-lifecycle-as-a-dependency-graph"><span class="header-section-number">5.9.3.1</span> The Research Lifecycle as a Dependency Graph</h4>
 <p>A research project is not a waterfall — it is a <strong>dependency graph</strong>. Some phases run in parallel; others are strictly sequential:</p>
 <pre><code>/research-ideation ─────┐
                         ├──→ /lit-review ──→ /data-analysis ──→ /review-paper
@@ -5206,7 +5322,7 @@ Decision point (1-2 hours):
                            work backwards)</code></pre>
 <p><strong>Enter mid-pipeline.</strong> You do not have to start from ideation. If you already have data, start with <code>/data-analysis</code> and work backwards to the research question. If you already have a draft, start with <code>/review-paper</code>. The skills are modular — use what you need, skip what you don’t.</p>
 <div class="callout callout-style-default callout-note callout-titled">
-<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-34-contents" aria-controls="callout-34" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-35-contents" aria-controls="callout-35" aria-expanded="false" aria-label="Toggle callout">
 <div class="callout-icon-container">
 <i class="callout-icon"></i>
 </div>
@@ -5215,7 +5331,7 @@ Decision point (1-2 hours):
 </div>
 <div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
 </div>
-<div id="callout-34" class="callout-34-contents callout-collapse collapse">
+<div id="callout-35" class="callout-35-contents callout-collapse collapse">
 <div class="callout-body-container callout-body">
 <p>For a production-grade paper pipeline, a dedicated fork takes these same skills and wraps them in full research infrastructure: 6 worker-critic agent pairs plus specialized agents (data-engineer, referees, verifier), simulated blind peer review, weighted aggregate scoring, journal targeting, and R&amp;R response routing. If your primary output is research papers, see <a href="#sec-ecosystem">The Ecosystem</a> for details.</p>
 </div>
@@ -5223,8 +5339,8 @@ Decision point (1-2 hours):
 </div>
 </section>
 </section>
-<section id="pattern-12-branch-isolation" class="level3" data-number="4.16.4">
-<h3 data-number="4.16.4" class="anchored" data-anchor-id="pattern-12-branch-isolation"><span class="header-section-number">4.16.4</span> Pattern 12: Branch Isolation with Git Worktrees (Advanced)</h3>
+<section id="pattern-12-branch-isolation" class="level3" data-number="5.9.4">
+<h3 data-number="5.9.4" class="anchored" data-anchor-id="pattern-12-branch-isolation"><span class="header-section-number">5.9.4</span> Pattern 12: Branch Isolation with Git Worktrees (Advanced)</h3>
 <div class="callout callout-style-default callout-note callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -5241,8 +5357,8 @@ Decision point (1-2 hours):
 <p>Git worktrees create a <strong>separate working directory</strong> linked to the same repository. Each directory has its own branch but shares commit history. Subagents can use worktrees via the <code>isolation: worktree</code> field (see <a href="#sec-agent-config">Advanced Agent Configuration</a>).</p>
 <pre><code>your-project/                     ← main branch (stays clean)
 .worktrees/lecture-06-quarto/     ← isolated branch (Claude works here)</code></pre>
-<section id="why-use-worktrees" class="level4" data-number="4.16.4.1">
-<h4 data-number="4.16.4.1" class="anchored" data-anchor-id="why-use-worktrees"><span class="header-section-number">4.16.4.1</span> Why Use Worktrees?</h4>
+<section id="why-use-worktrees" class="level4" data-number="5.9.4.1">
+<h4 data-number="5.9.4.1" class="anchored" data-anchor-id="why-use-worktrees"><span class="header-section-number">5.9.4.1</span> Why Use Worktrees?</h4>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 50%">
@@ -5278,8 +5394,8 @@ Decision point (1-2 hours):
 </tbody>
 </table>
 </section>
-<section id="the-workflow" class="level4" data-number="4.16.4.2">
-<h4 data-number="4.16.4.2" class="anchored" data-anchor-id="the-workflow"><span class="header-section-number">4.16.4.2</span> The Workflow</h4>
+<section id="the-workflow" class="level4" data-number="5.9.4.2">
+<h4 data-number="5.9.4.2" class="anchored" data-anchor-id="the-workflow"><span class="header-section-number">5.9.4.2</span> The Workflow</h4>
 <pre><code>1. CREATE WORKTREE
    git worktree add .worktrees/lecture-06-quarto -b quarto/lecture-06
    cd .worktrees/lecture-06-quarto
@@ -5300,24 +5416,24 @@ Decision point (1-2 hours):
    git worktree remove .worktrees/lecture-06-quarto
    git branch -d quarto/lecture-06</code></pre>
 </section>
-<section id="commands-reference" class="level4" data-number="4.16.4.3">
-<h4 data-number="4.16.4.3" class="anchored" data-anchor-id="commands-reference"><span class="header-section-number">4.16.4.3</span> Commands Reference</h4>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb38"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb38-1"><a href="#cb38-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Create a worktree with new branch</span></span>
-<span id="cb38-2"><a href="#cb38-2" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> worktree add .worktrees/<span class="pp">[</span><span class="ss">name</span><span class="pp">]</span> <span class="at">-b</span> <span class="pp">[</span><span class="ss">branch</span><span class="pp">-</span><span class="ss">name</span><span class="pp">]</span></span>
-<span id="cb38-3"><a href="#cb38-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb38-4"><a href="#cb38-4" aria-hidden="true" tabindex="-1"></a><span class="co"># List active worktrees</span></span>
-<span id="cb38-5"><a href="#cb38-5" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> worktree list</span>
-<span id="cb38-6"><a href="#cb38-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb38-7"><a href="#cb38-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Remove a worktree (after merging or abandoning)</span></span>
-<span id="cb38-8"><a href="#cb38-8" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> worktree remove .worktrees/<span class="pp">[</span><span class="ss">name</span><span class="pp">]</span></span>
-<span id="cb38-9"><a href="#cb38-9" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb38-10"><a href="#cb38-10" aria-hidden="true" tabindex="-1"></a><span class="co"># Delete the branch (after removal)</span></span>
-<span id="cb38-11"><a href="#cb38-11" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> branch <span class="at">-d</span> <span class="pp">[</span><span class="ss">branch</span><span class="pp">-</span><span class="ss">name</span><span class="pp">]</span></span>
-<span id="cb38-12"><a href="#cb38-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb38-13"><a href="#cb38-13" aria-hidden="true" tabindex="-1"></a><span class="co"># Squash-merge into main</span></span>
-<span id="cb38-14"><a href="#cb38-14" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> checkout main</span>
-<span id="cb38-15"><a href="#cb38-15" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> merge <span class="at">--squash</span> <span class="pp">[</span><span class="ss">branch</span><span class="pp">-</span><span class="ss">name</span><span class="pp">]</span></span>
-<span id="cb38-16"><a href="#cb38-16" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> commit <span class="at">-m</span> <span class="st">&quot;feat: description of changes&quot;</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<section id="commands-reference" class="level4" data-number="5.9.4.3">
+<h4 data-number="5.9.4.3" class="anchored" data-anchor-id="commands-reference"><span class="header-section-number">5.9.4.3</span> Commands Reference</h4>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb39"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb39-1"><a href="#cb39-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Create a worktree with new branch</span></span>
+<span id="cb39-2"><a href="#cb39-2" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> worktree add .worktrees/<span class="pp">[</span><span class="ss">name</span><span class="pp">]</span> <span class="at">-b</span> <span class="pp">[</span><span class="ss">branch</span><span class="pp">-</span><span class="ss">name</span><span class="pp">]</span></span>
+<span id="cb39-3"><a href="#cb39-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-4"><a href="#cb39-4" aria-hidden="true" tabindex="-1"></a><span class="co"># List active worktrees</span></span>
+<span id="cb39-5"><a href="#cb39-5" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> worktree list</span>
+<span id="cb39-6"><a href="#cb39-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-7"><a href="#cb39-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Remove a worktree (after merging or abandoning)</span></span>
+<span id="cb39-8"><a href="#cb39-8" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> worktree remove .worktrees/<span class="pp">[</span><span class="ss">name</span><span class="pp">]</span></span>
+<span id="cb39-9"><a href="#cb39-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-10"><a href="#cb39-10" aria-hidden="true" tabindex="-1"></a><span class="co"># Delete the branch (after removal)</span></span>
+<span id="cb39-11"><a href="#cb39-11" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> branch <span class="at">-d</span> <span class="pp">[</span><span class="ss">branch</span><span class="pp">-</span><span class="ss">name</span><span class="pp">]</span></span>
+<span id="cb39-12"><a href="#cb39-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-13"><a href="#cb39-13" aria-hidden="true" tabindex="-1"></a><span class="co"># Squash-merge into main</span></span>
+<span id="cb39-14"><a href="#cb39-14" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> checkout main</span>
+<span id="cb39-15"><a href="#cb39-15" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> merge <span class="at">--squash</span> <span class="pp">[</span><span class="ss">branch</span><span class="pp">-</span><span class="ss">name</span><span class="pp">]</span></span>
+<span id="cb39-16"><a href="#cb39-16" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> commit <span class="at">-m</span> <span class="st">&quot;feat: description of changes&quot;</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="callout callout-style-default callout-note callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -5337,8 +5453,8 @@ Decision point (1-2 hours):
 </div>
 </div>
 </section>
-<section id="when-to-use" class="level4" data-number="4.16.4.4">
-<h4 data-number="4.16.4.4" class="anchored" data-anchor-id="when-to-use"><span class="header-section-number">4.16.4.4</span> When to Use</h4>
+<section id="when-to-use" class="level4" data-number="5.9.4.4">
+<h4 data-number="5.9.4.4" class="anchored" data-anchor-id="when-to-use"><span class="header-section-number">5.9.4.4</span> When to Use</h4>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -5371,8 +5487,8 @@ Decision point (1-2 hours):
 </table>
 <p>For example, translating Lecture 5 from Beamer to Quarto involves extracting TikZ diagrams, converting ggplot to plotly, and rewriting environments — dozens of intermediate files over multiple sessions. A worktree keeps main clean while you iterate.</p>
 </section>
-<section id="complexity-cost" class="level4" data-number="4.16.4.5">
-<h4 data-number="4.16.4.5" class="anchored" data-anchor-id="complexity-cost"><span class="header-section-number">4.16.4.5</span> Complexity Cost</h4>
+<section id="complexity-cost" class="level4" data-number="5.9.4.5">
+<h4 data-number="5.9.4.5" class="anchored" data-anchor-id="complexity-cost"><span class="header-section-number">5.9.4.5</span> Complexity Cost</h4>
 <ul>
 <li>Adds ~3 commands to learn</li>
 <li>Adds mental model: “Where am I working?”</li>
@@ -5382,14 +5498,14 @@ Decision point (1-2 hours):
 </section>
 </section>
 </section>
-<section id="sec-beyond-slides" class="level2" data-number="4.17">
-<h2 data-number="4.17" class="anchored" data-anchor-id="sec-beyond-slides"><span class="header-section-number">4.17</span> Advanced Patterns: Reproducibility and Presentation Design</h2>
+<section id="sec-beyond-slides" class="level2" data-number="5.10">
+<h2 data-number="5.10" class="anchored" data-anchor-id="sec-beyond-slides"><span class="header-section-number">5.10</span> Advanced Patterns: Reproducibility and Presentation Design</h2>
 <p>The patterns above use slides as the primary example, but the infrastructure is domain-agnostic. The next two patterns address dimensions no existing pattern covers: reproducibility standards and presentation rhetoric.</p>
-<section id="pattern-13-reproducibility" class="level3" data-number="4.17.1">
-<h3 data-number="4.17.1" class="anchored" data-anchor-id="pattern-13-reproducibility"><span class="header-section-number">4.17.1</span> Pattern 13: Reproducibility &amp; Replication Compliance</h3>
+<section id="pattern-13-reproducibility" class="level3" data-number="5.10.1">
+<h3 data-number="5.10.1" class="anchored" data-anchor-id="pattern-13-reproducibility"><span class="header-section-number">5.10.1</span> Pattern 13: Reproducibility &amp; Replication Compliance</h3>
 <p>Pattern 5 covers matching <em>someone else’s</em> results before extending them. This pattern is the complement: packaging <em>your own</em> work so that others — and journal data editors — can verify it.</p>
-<section id="the-aea-data-editor-standard" class="level4" data-number="4.17.1.1">
-<h4 data-number="4.17.1.1" class="anchored" data-anchor-id="the-aea-data-editor-standard"><span class="header-section-number">4.17.1.1</span> The AEA Data Editor Standard</h4>
+<section id="the-aea-data-editor-standard" class="level4" data-number="5.10.1.1">
+<h4 data-number="5.10.1.1" class="anchored" data-anchor-id="the-aea-data-editor-standard"><span class="header-section-number">5.10.1.1</span> The AEA Data Editor Standard</h4>
 <p>The <a href="https://social-science-data-editors.github.io/template_README/">Template README for Social Science Replication Packages</a> is the compliance standard for the AEA, Review of Economic Studies, Economic Journal, and other major journals. It requires eight structured sections:</p>
 <table class="caption-top table">
 <colgroup>
@@ -5439,10 +5555,10 @@ Decision point (1-2 hours):
 </table>
 <p>The <strong>Table/Figure Mapping</strong> row is exactly what <code>passport.yaml</code> (v1.9.0) machine-encodes: each numeric claim → script + line + output file + tolerance + verified-on timestamp. The AEA requires the <em>spreadsheet-style</em> version; the passport is the <em>programmatic</em> version. They’re complementary — generate the AEA spreadsheet from the passport when you submit.</p>
 </section>
-<section id="pre-submission-checklist" class="level4" data-number="4.17.1.2">
-<h4 data-number="4.17.1.2" class="anchored" data-anchor-id="pre-submission-checklist"><span class="header-section-number">4.17.1.2</span> Pre-Submission Checklist</h4>
+<section id="pre-submission-checklist" class="level4" data-number="5.10.1.2">
+<h4 data-number="5.10.1.2" class="anchored" data-anchor-id="pre-submission-checklist"><span class="header-section-number">5.10.1.2</span> Pre-Submission Checklist</h4>
 <div class="callout callout-style-default callout-note callout-titled">
-<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-37-contents" aria-controls="callout-37" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-38-contents" aria-controls="callout-38" aria-expanded="false" aria-label="Toggle callout">
 <div class="callout-icon-container">
 <i class="callout-icon"></i>
 </div>
@@ -5451,7 +5567,7 @@ Decision point (1-2 hours):
 </div>
 <div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
 </div>
-<div id="callout-37" class="callout-37-contents callout-collapse collapse">
+<div id="callout-38" class="callout-38-contents callout-collapse collapse">
 <div class="callout-body-container callout-body">
 <p><strong>Documentation:</strong></p>
 <ul class="task-list">
@@ -5484,8 +5600,8 @@ Decision point (1-2 hours):
 </div>
 </div>
 </section>
-<section id="recommended-directory-structure" class="level4" data-number="4.17.1.3">
-<h4 data-number="4.17.1.3" class="anchored" data-anchor-id="recommended-directory-structure"><span class="header-section-number">4.17.1.3</span> Recommended Directory Structure</h4>
+<section id="recommended-directory-structure" class="level4" data-number="5.10.1.3">
+<h4 data-number="5.10.1.3" class="anchored" data-anchor-id="recommended-directory-structure"><span class="header-section-number">5.10.1.3</span> Recommended Directory Structure</h4>
 <pre><code>project/
 ├── README.pdf              # Following AEA template
 ├── LICENSE.txt             # Code: MIT/BSD; Data: CC-BY
@@ -5500,7 +5616,7 @@ Decision point (1-2 hours):
 └── results/                # Output tables, figures</code></pre>
 <p>These standards load automatically via the path-scoped rule mechanism: when Claude edits files matching <code>replication-protocol.md</code>’s path globs, the rule is injected into context without any manual invocation. Ask Claude to <em>“prepare a replication package”</em> and the rule’s directory structure and checklist above guide the work from the first file touched.</p>
 <div class="callout callout-style-default callout-tip callout-titled">
-<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-38-contents" aria-controls="callout-38" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-39-contents" aria-controls="callout-39" aria-expanded="false" aria-label="Toggle callout">
 <div class="callout-icon-container">
 <i class="callout-icon"></i>
 </div>
@@ -5509,7 +5625,7 @@ Decision point (1-2 hours):
 </div>
 <div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
 </div>
-<div id="callout-38" class="callout-38-contents callout-collapse collapse">
+<div id="callout-39" class="callout-39-contents callout-collapse collapse">
 <div class="callout-body-container callout-body">
 <p>A key principle that maps directly to this workflow: <strong>separate scientific reasoning from computational execution.</strong> Humans design diagnostic templates (what to measure); AI handles execution (how to run it).</p>
 <p>This is the template-executor architecture — and you are already using it:</p>
@@ -5528,18 +5644,18 @@ Decision point (1-2 hours):
 </div>
 </section>
 </section>
-<section id="pattern-14-rhetoric-of-decks" class="level3" data-number="4.17.2">
-<h3 data-number="4.17.2" class="anchored" data-anchor-id="pattern-14-rhetoric-of-decks"><span class="header-section-number">4.17.2</span> Pattern 14: The Rhetoric of Decks</h3>
+<section id="pattern-14-rhetoric-of-decks" class="level3" data-number="5.10.2">
+<h3 data-number="5.10.2" class="anchored" data-anchor-id="pattern-14-rhetoric-of-decks"><span class="header-section-number">5.10.2</span> Pattern 14: The Rhetoric of Decks</h3>
 <p>The slide-auditor checks <em>technical</em> quality (overflow, spacing). The pedagogy-reviewer checks <em>teaching</em> quality (notation density, prerequisites). Neither addresses <em>rhetorical</em> quality — whether the slides persuade, whether the argument flows, whether beauty serves function.</p>
 <p>The <a href="https://github.com/scunning1975/MixtapeTools/tree/main/presentations">Rhetoric of Decks</a> framework fills this gap.</p>
-<section id="the-three-laws" class="level4" data-number="4.17.2.1">
-<h4 data-number="4.17.2.1" class="anchored" data-anchor-id="the-three-laws"><span class="header-section-number">4.17.2.1</span> The Three Laws</h4>
+<section id="the-three-laws" class="level4" data-number="5.10.2.1">
+<h4 data-number="5.10.2.1" class="anchored" data-anchor-id="the-three-laws"><span class="header-section-number">5.10.2.1</span> The Three Laws</h4>
 <p><strong>Law 1: Beauty is function.</strong> Beautiful slides are not decorated slides. Beauty is clarity made visible. Every element earns its presence. Nothing distracts from the point. “Decoration without function is noise.”</p>
 <p><strong>Law 2: Cognitive load is the enemy.</strong> One idea per slide. ONE. This is not a guideline — this is the law. The audience has limited working memory. Every unnecessary word, data point, or “just in case” inclusion steals bandwidth from the actual message.</p>
 <p><strong>Law 3: The slide serves the spoken word.</strong> “If your slides can be understood without you speaking, you have written a document and called it a presentation.” The slide is a visual anchor for speech — a focal point for attention, a memory hook for retention.</p>
 </section>
-<section id="the-mbmc-equivalence" class="level4" data-number="4.17.2.2">
-<h4 data-number="4.17.2.2" class="anchored" data-anchor-id="the-mbmc-equivalence"><span class="header-section-number">4.17.2.2</span> The MB/MC Equivalence</h4>
+<section id="the-mbmc-equivalence" class="level4" data-number="5.10.2.2">
+<h4 data-number="5.10.2.2" class="anchored" data-anchor-id="the-mbmc-equivalence"><span class="header-section-number">5.10.2.2</span> The MB/MC Equivalence</h4>
 <p>The most original contribution of this framework — applying marginal analysis to slide design:</p>
 <blockquote class="blockquote">
 <p>Optimal rhetoric equalizes the marginal benefit to marginal cost ratio across all slides: MB₁/MC₁ = MB₂/MC₂ = … = MBₙ/MCₙ</p>
@@ -5552,8 +5668,8 @@ Decision point (1-2 hours):
 <li><strong>Exception</strong>: deliberate “jump scares” — intentional spikes for rhetorical effect (a striking statistic, a provocative claim)</li>
 </ul>
 </section>
-<section id="actionable-principles" class="level4" data-number="4.17.2.3">
-<h4 data-number="4.17.2.3" class="anchored" data-anchor-id="actionable-principles"><span class="header-section-number">4.17.2.3</span> Actionable Principles</h4>
+<section id="actionable-principles" class="level4" data-number="5.10.2.3">
+<h4 data-number="5.10.2.3" class="anchored" data-anchor-id="actionable-principles"><span class="header-section-number">5.10.2.3</span> Actionable Principles</h4>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 37%">
@@ -5601,11 +5717,11 @@ Decision point (1-2 hours):
 </tbody>
 </table>
 </section>
-<section id="how-existing-agents-support-this" class="level4" data-number="4.17.2.4">
-<h4 data-number="4.17.2.4" class="anchored" data-anchor-id="how-existing-agents-support-this"><span class="header-section-number">4.17.2.4</span> How Existing Agents Support This</h4>
+<section id="how-existing-agents-support-this" class="level4" data-number="5.10.2.4">
+<h4 data-number="5.10.2.4" class="anchored" data-anchor-id="how-existing-agents-support-this"><span class="header-section-number">5.10.2.4</span> How Existing Agents Support This</h4>
 <p>The <code>/slide-excellence</code> skill already invokes the pedagogy-reviewer and slide-auditor, which enforce many of these principles automatically. To enforce <em>all</em> of them — including title-as-assertion and MB/MC smoothness — customize the <strong>domain-reviewer</strong> agent (<code>.claude/agents/domain-reviewer.md</code>) with rhetoric-of-decks lenses. The orchestrator will then apply them during every review cycle without manual invocation.</p>
 <div class="callout callout-style-default callout-note callout-titled">
-<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-39-contents" aria-controls="callout-39" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-40-contents" aria-controls="callout-40" aria-expanded="false" aria-label="Toggle callout">
 <div class="callout-icon-container">
 <i class="callout-icon"></i>
 </div>
@@ -5614,7 +5730,7 @@ Decision point (1-2 hours):
 </div>
 <div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
 </div>
-<div id="callout-39" class="callout-39-contents callout-collapse collapse">
+<div id="callout-40" class="callout-40-contents callout-collapse collapse">
 <div class="callout-body-container callout-body">
 <p>For the complete philosophical treatment — from Aristotle’s three modes of persuasion through neuroaesthetics and the Netflix analogy — see <a href="https://github.com/scunning1975/MixtapeTools/tree/main/presentations">The Rhetoric of Decks</a>. The repository includes a full essay, example Beamer decks with professional color palettes, a <code>theme_rhetoric()</code> ggplot2 theme, and a tested deck generation prompt for Claude Code.</p>
 </div>
@@ -5622,12 +5738,12 @@ Decision point (1-2 hours):
 </div>
 </section>
 </section>
-<section id="pattern-15-sequential-audits" class="level3" data-number="4.17.3">
-<h3 data-number="4.17.3" class="anchored" data-anchor-id="pattern-15-sequential-audits"><span class="header-section-number">4.17.3</span> Pattern 15: Sequential Adversarial Audits</h3>
+<section id="pattern-15-sequential-audits" class="level3" data-number="5.10.3">
+<h3 data-number="5.10.3" class="anchored" data-anchor-id="pattern-15-sequential-audits"><span class="header-section-number">5.10.3</span> Pattern 15: Sequential Adversarial Audits</h3>
 <p><strong>Principle:</strong> Run N independent audit passes, each focused on ONE dimension. Each auditor sees only the artifact — not previous audits — to prevent groupthink and anchoring bias.</p>
 <p>This pattern differs from the parallel multi-agent review in <a href="#pattern-6-multi-agent-review">Pattern 6</a>. There, agents run simultaneously and findings are merged. Here, audits run <strong>sequentially</strong>, each producing an independent report. The independence is the point: a citation auditor shouldn’t be influenced by what the prose auditor flagged.</p>
-<section id="the-seven-audit-protocol-for-papers" class="level4" data-number="4.17.3.1">
-<h4 data-number="4.17.3.1" class="anchored" data-anchor-id="the-seven-audit-protocol-for-papers"><span class="header-section-number">4.17.3.1</span> The Seven-Audit Protocol (for Papers)</h4>
+<section id="the-seven-audit-protocol-for-papers" class="level4" data-number="5.10.3.1">
+<h4 data-number="5.10.3.1" class="anchored" data-anchor-id="the-seven-audit-protocol-for-papers"><span class="header-section-number">5.10.3.1</span> The Seven-Audit Protocol (for Papers)</h4>
 <p>Inspired by <a href="https://github.com/aspi6246/ClaudeCodeTools">ClaudeCodeTools “The Editor”</a>, this protocol runs seven sequential passes before submission:</p>
 <ol type="1">
 <li><strong>Abstract audit</strong> — Does the abstract accurately reflect findings? Is it a compelling “storefront”?</li>
@@ -5639,8 +5755,8 @@ Decision point (1-2 hours):
 <li><strong>“So What” test</strong> — Five questions: What’s the question? Why does it matter? What did you find? How do you know? What does it mean?</li>
 </ol>
 </section>
-<section id="how-to-implement" class="level4" data-number="4.17.3.2">
-<h4 data-number="4.17.3.2" class="anchored" data-anchor-id="how-to-implement"><span class="header-section-number">4.17.3.2</span> How to Implement</h4>
+<section id="how-to-implement" class="level4" data-number="5.10.3.2">
+<h4 data-number="5.10.3.2" class="anchored" data-anchor-id="how-to-implement"><span class="header-section-number">5.10.3.2</span> How to Implement</h4>
 <p>Use <code>/review-paper</code> for a comprehensive single-pass review. When you need deeper, independent audits (e.g., before journal submission), run each audit as a separate skill invocation with <code>context: fork</code> to ensure isolation:</p>
 <pre><code>You: &quot;Run the seven-audit protocol on my paper&quot;
 Claude: [Runs 7 sequential forked reviews, each blind to the others]
@@ -5650,11 +5766,11 @@ Claude: [Runs 7 sequential forked reviews, each blind to the others]
 <p><strong>For the R&amp;R stage (after referee comments arrive):</strong> Use <code>/respond-to-referees [report] [revised-manuscript]</code>. It parses each concern, classifies coverage (addressed / partially / deferred / disagreement), points to specific revisions, and drafts the response document using <code>templates/response-to-referees.md</code>.</p>
 </section>
 </section>
-<section id="pattern-16-preregistration" class="level3" data-number="4.17.4">
-<h3 data-number="4.17.4" class="anchored" data-anchor-id="pattern-16-preregistration"><span class="header-section-number">4.17.4</span> Pattern 16: Preregistration and Submission Discipline</h3>
+<section id="pattern-16-preregistration" class="level3" data-number="5.10.4">
+<h3 data-number="5.10.4" class="anchored" data-anchor-id="pattern-16-preregistration"><span class="header-section-number">5.10.4</span> Pattern 16: Preregistration and Submission Discipline</h3>
 <p><strong>Principle:</strong> Lock in your hypotheses, design, and analysis plan <strong>before</strong> you see the realised data. Preregistration is the strongest defence against p-hacking, HARKing, and forking-paths, and it’s increasingly mandatory for credibility in social-science venues. Pair it with <code>/checkpoint</code> for a verifiable trail of what you committed to and when.</p>
-<section id="when-preregistration-matters" class="level4" data-number="4.17.4.1">
-<h4 data-number="4.17.4.1" class="anchored" data-anchor-id="when-preregistration-matters"><span class="header-section-number">4.17.4.1</span> When preregistration matters</h4>
+<section id="when-preregistration-matters" class="level4" data-number="5.10.4.1">
+<h4 data-number="5.10.4.1" class="anchored" data-anchor-id="when-preregistration-matters"><span class="header-section-number">5.10.4.1</span> When preregistration matters</h4>
 <ul>
 <li><strong>Before launching an experiment</strong> (lab, field, or survey) — the canonical case.</li>
 <li><strong>Before analysing observational data</strong> on a target population for a specific RQ. “I have the data but haven’t looked at the outcome variable yet” is the right moment.</li>
@@ -5662,8 +5778,8 @@ Claude: [Runs 7 sequential forked reviews, each blind to the others]
 <li><strong>Funding</strong> — NSF, NIH, OSF, AEA grants increasingly require a PAP at submission.</li>
 </ul>
 </section>
-<section id="choosing-a-registry" class="level4" data-number="4.17.4.2">
-<h4 data-number="4.17.4.2" class="anchored" data-anchor-id="choosing-a-registry"><span class="header-section-number">4.17.4.2</span> Choosing a registry</h4>
+<section id="choosing-a-registry" class="level4" data-number="5.10.4.2">
+<h4 data-number="5.10.4.2" class="anchored" data-anchor-id="choosing-a-registry"><span class="header-section-number">5.10.4.2</span> Choosing a registry</h4>
 <p>The template ships three styles via <code>/preregister --style</code>:</p>
 <table class="caption-top table">
 <thead>
@@ -5701,8 +5817,8 @@ Claude: [Runs 7 sequential forked reviews, each blind to the others]
 </table>
 <p>For <strong>public health / clinical trials</strong>, use ClinicalTrials.gov or ISRCTN directly — this template’s <code>/preregister</code> doesn’t cover those formats. They’re on the v2.0-backlog.</p>
 </section>
-<section id="the-workflow-1" class="level4" data-number="4.17.4.3">
-<h4 data-number="4.17.4.3" class="anchored" data-anchor-id="the-workflow-1"><span class="header-section-number">4.17.4.3</span> The workflow</h4>
+<section id="the-workflow-1" class="level4" data-number="5.10.4.3">
+<h4 data-number="5.10.4.3" class="anchored" data-anchor-id="the-workflow-1"><span class="header-section-number">5.10.4.3</span> The workflow</h4>
 <pre><code>/interview-me                       /preregister --style osf
    ↓                                   ↓
 research-spec.md  ─────────────→  preregistration-draft.md
@@ -5718,8 +5834,8 @@ research-spec.md  ─────────────→  preregistration-dr
                                   data collection begins</code></pre>
 <p><code>/preregister</code> reads your <code>/interview-me</code> spec frontmatter (the <code>paper_type:</code> field flows in from there if you set it) and produces a registry-formatted draft with <strong>MUST / SHOULD / MAY</strong> annotations on every section. Pre-flight checks: directional hypothesis declared, named estimator, ex-ante exclusion rules, sample-size stopping rule.</p>
 </section>
-<section id="mandatory-fields-per-registry-style" class="level4" data-number="4.17.4.4">
-<h4 data-number="4.17.4.4" class="anchored" data-anchor-id="mandatory-fields-per-registry-style"><span class="header-section-number">4.17.4.4</span> Mandatory fields per registry style</h4>
+<section id="mandatory-fields-per-registry-style" class="level4" data-number="5.10.4.4">
+<h4 data-number="5.10.4.4" class="anchored" data-anchor-id="mandatory-fields-per-registry-style"><span class="header-section-number">5.10.4.4</span> Mandatory fields per registry style</h4>
 <p>The <code>--style</code> flag determines the mandatory section list. The template enforces these via the pre-flight check:</p>
 <table class="caption-top table">
 <thead>
@@ -5795,8 +5911,8 @@ research-spec.md  ─────────────→  preregistration-dr
 </table>
 <p><code>/preregister</code> refuses to draft a “retrospective preregistration” — if your description contains realised results or post-hoc reasoning, the skill halts and explains why. That refusal is the point.</p>
 </section>
-<section id="pairing-with-checkpoint" class="level4" data-number="4.17.4.5">
-<h4 data-number="4.17.4.5" class="anchored" data-anchor-id="pairing-with-checkpoint"><span class="header-section-number">4.17.4.5</span> Pairing with <code>/checkpoint</code></h4>
+<section id="pairing-with-checkpoint" class="level4" data-number="5.10.4.5">
+<h4 data-number="5.10.4.5" class="anchored" data-anchor-id="pairing-with-checkpoint"><span class="header-section-number">5.10.4.5</span> Pairing with <code>/checkpoint</code></h4>
 <p><code>/checkpoint</code> is the structured companion to the narrative session-log workflow. For preregistration specifically:</p>
 <ul>
 <li><strong>Before submitting</strong> to the registry: <code>/checkpoint preregistration-pre-submit</code> snapshots the draft state, the spec it derives from, and the next-action (“upload to OSF and record registration ID”).</li>
@@ -5805,12 +5921,12 @@ research-spec.md  ─────────────→  preregistration-dr
 </ul>
 <p><code>/checkpoint</code> files live at <code>quality_reports/checkpoints/YYYY-MM-DD_&lt;slug&gt;.md</code> (gitignored — they’re session-state, not version-controlled artifacts). Optional <code>--no-memory</code> flag suppresses the auto-proposal of <code>[LEARN]</code> entries to MEMORY.md.</p>
 </section>
-<section id="post-flight-verification" class="level4" data-number="4.17.4.6">
-<h4 data-number="4.17.4.6" class="anchored" data-anchor-id="post-flight-verification"><span class="header-section-number">4.17.4.6</span> Post-flight verification</h4>
+<section id="post-flight-verification" class="level4" data-number="5.10.4.6">
+<h4 data-number="5.10.4.6" class="anchored" data-anchor-id="post-flight-verification"><span class="header-section-number">5.10.4.6</span> Post-flight verification</h4>
 <p>Any cited literature in the preregistration runs through <code>/verify-claims</code> (Chain-of-Verification, forked-verifier context, fresh) before the draft is considered ready. Hallucinated citations are the most common preregistration failure mode and the hardest to fix after submission — gate-refusing them at draft time pays back many-fold.</p>
 </section>
-<section id="what-this-pattern-protects-against" class="level4" data-number="4.17.4.7">
-<h4 data-number="4.17.4.7" class="anchored" data-anchor-id="what-this-pattern-protects-against"><span class="header-section-number">4.17.4.7</span> What this pattern protects against</h4>
+<section id="what-this-pattern-protects-against" class="level4" data-number="5.10.4.7">
+<h4 data-number="5.10.4.7" class="anchored" data-anchor-id="what-this-pattern-protects-against"><span class="header-section-number">5.10.4.7</span> What this pattern protects against</h4>
 <ul>
 <li><strong>HARKing</strong> (Hypothesising After Results are Known) — the preregistered hypothesis pins the directional claim before observation.</li>
 <li><strong>p-hacking</strong> — the named estimator + named multiple-comparison plan removes the discretion that produces inflated false-positive rates.</li>
@@ -5823,8 +5939,8 @@ research-spec.md  ─────────────→  preregistration-dr
 </section>
 </section>
 </section>
-<section id="sec-ecosystem" class="level1" data-number="5">
-<h1 data-number="5"><span class="header-section-number">5</span> The Ecosystem: What Others Have Built</h1>
+<section id="sec-ecosystem" class="level1" data-number="6">
+<h1 data-number="6"><span class="header-section-number">6</span> The Ecosystem: What Others Have Built</h1>
 <p>This repository provides the foundation — the infrastructure patterns (plan-first, orchestrator, quality gates, adversarial review, context survival) that work for any academic task. Others have taken these patterns further, building specialized workflows for specific needs. Here are the principles these projects share and how to apply them:</p>
 <table class="caption-top table">
 <thead>
@@ -5901,8 +6017,8 @@ research-spec.md  ─────────────→  preregistration-dr
 </div>
 </div>
 <p>Here is what each project does and when you should use it.</p>
-<section id="clo-author-paper-centric-research-workflows" class="level2" data-number="5.1">
-<h2 data-number="5.1" class="anchored" data-anchor-id="clo-author-paper-centric-research-workflows"><span class="header-section-number">5.1</span> clo-author: Paper-Centric Research Workflows</h2>
+<section id="clo-author-paper-centric-research-workflows" class="level2" data-number="6.1">
+<h2 data-number="6.1" class="anchored" data-anchor-id="clo-author-paper-centric-research-workflows"><span class="header-section-number">6.1</span> clo-author: Paper-Centric Research Workflows</h2>
 <p><strong>Repository:</strong> <a href="https://github.com/hugosantanna/clo-author">hugosantanna/clo-author</a> <strong>Author:</strong> Hugo Sant’Anna (UAB) <strong>Built on:</strong> Fork of this repository</p>
 <p>clo-author reorients the entire workflow from slides to <strong>research papers</strong>. The paper (<code>Paper/main.tex</code>) becomes the single source of truth; talks and supplements derive from it. The key architectural innovation is <strong>adversarial worker-critic agent pairs</strong>: every creative agent is paired with a dedicated critic agent, with strict separation of powers (critics never create, creators never self-score).</p>
 <p><strong>What it adds:</strong></p>
@@ -5936,8 +6052,8 @@ research-spec.md  ─────────────→  preregistration-dr
 </div>
 </div>
 </section>
-<section id="claudeblattman-workflows-for-non-technical-academics" class="level2" data-number="5.2">
-<h2 data-number="5.2" class="anchored" data-anchor-id="claudeblattman-workflows-for-non-technical-academics"><span class="header-section-number">5.2</span> claudeblattman: Workflows for Non-Technical Academics</h2>
+<section id="claudeblattman-workflows-for-non-technical-academics" class="level2" data-number="6.2">
+<h2 data-number="6.2" class="anchored" data-anchor-id="claudeblattman-workflows-for-non-technical-academics"><span class="header-section-number">6.2</span> claudeblattman: Workflows for Non-Technical Academics</h2>
 <p><strong>Website:</strong> <a href="https://claudeblattman.com">claudeblattman.com</a> <strong>Repository:</strong> <a href="https://github.com/chrisblattman/claudeblattman">chrisblattman/claudeblattman</a> <strong>Author:</strong> Chris Blattman (University of Chicago)</p>
 <p>claudeblattman is a comprehensive guide for academics who do not write code, built by a political economist who describes himself as someone who “has never written a line of code.” It demonstrates that Claude Code workflows extend far beyond technical tasks into daily academic life.</p>
 <p><strong>What it adds:</strong></p>
@@ -5953,8 +6069,8 @@ research-spec.md  ─────────────→  preregistration-dr
 </ul>
 <p><strong>When to use it:</strong> You are new to Claude Code, want practical daily workflows beyond coding, or want to see how an academic non-programmer built a sophisticated system.</p>
 </section>
-<section id="xu-yang-2026-reproducibility-as-architecture" class="level2" data-number="5.3">
-<h2 data-number="5.3" class="anchored" data-anchor-id="xu-yang-2026-reproducibility-as-architecture"><span class="header-section-number">5.3</span> Xu &amp; Yang (2026): Reproducibility as Architecture</h2>
+<section id="xu-yang-2026-reproducibility-as-architecture" class="level2" data-number="6.3">
+<h2 data-number="6.3" class="anchored" data-anchor-id="xu-yang-2026-reproducibility-as-architecture"><span class="header-section-number">6.3</span> Xu &amp; Yang (2026): Reproducibility as Architecture</h2>
 <p><strong>Paper:</strong> Yiqing Xu (Stanford) and Leo Yang Yang (HKBU), “<a href="https://yiqingxu.org/papers/2026_ai/AI_reproducibility.pdf">Scaling Reproducibility: An AI-Assisted Workflow for Large-Scale Reanalysis</a>,” 2026.</p>
 <p>This paper formalizes many principles that this workflow uses intuitively. It demonstrates an AI-assisted pipeline that achieved <strong>100% reproducibility</strong> across 92 papers (215 specifications) — conditional on accessible data and code — with each paper processed in under four minutes.</p>
 <p><strong>Key principles:</strong></p>
@@ -5967,8 +6083,8 @@ research-spec.md  ─────────────→  preregistration-dr
 </ul>
 <p><strong>When to reference it:</strong> You are designing a reproducibility workflow, building a replication package, or want to formalize the principles underlying this guide’s architecture.</p>
 </section>
-<section id="mixtapetools-the-rhetoric-of-decks" class="level2" data-number="5.4">
-<h2 data-number="5.4" class="anchored" data-anchor-id="mixtapetools-the-rhetoric-of-decks"><span class="header-section-number">5.4</span> MixtapeTools: The Rhetoric of Decks</h2>
+<section id="mixtapetools-the-rhetoric-of-decks" class="level2" data-number="6.4">
+<h2 data-number="6.4" class="anchored" data-anchor-id="mixtapetools-the-rhetoric-of-decks"><span class="header-section-number">6.4</span> MixtapeTools: The Rhetoric of Decks</h2>
 <p><strong>Repository:</strong> <a href="https://github.com/scunning1975/MixtapeTools">scunning1975/MixtapeTools</a> <strong>Author:</strong> Scott Cunningham (Baylor University), author of <em>Causal Inference: The Mixtape</em></p>
 <p>MixtapeTools provides the philosophical and practical framework for academic presentation design (see Pattern 14). Beyond the Rhetoric of Decks, it includes:</p>
 <ul>
@@ -5979,14 +6095,14 @@ research-spec.md  ─────────────→  preregistration-dr
 </ul>
 <p><strong>When to use it:</strong> You want to make your presentations genuinely beautiful and rhetorically effective, or you want a tested deck generation workflow for Claude Code.</p>
 </section>
-<section id="aea-data-editor-template" class="level2" data-number="5.5">
-<h2 data-number="5.5" class="anchored" data-anchor-id="aea-data-editor-template"><span class="header-section-number">5.5</span> AEA Data Editor Template</h2>
+<section id="aea-data-editor-template" class="level2" data-number="6.5">
+<h2 data-number="6.5" class="anchored" data-anchor-id="aea-data-editor-template"><span class="header-section-number">6.5</span> AEA Data Editor Template</h2>
 <p><strong>Website:</strong> <a href="https://social-science-data-editors.github.io/template_README/">social-science-data-editors.github.io/template_README</a> <strong>Repository:</strong> <a href="https://github.com/social-science-data-editors/template_README">social-science-data-editors/template_README</a> <strong>Maintainer:</strong> Lars Vilhuber (Cornell University) and editors from REStat, EJ, CJE</p>
 <p>The compliance standard for replication packages at 5+ major economics journals (see Pattern 13). Available in Markdown, Word, LaTeX, and PDF formats.</p>
 <p><strong>When to use it:</strong> You are preparing a replication package for journal submission and need the exact template that data editors will check against.</p>
 </section>
-<section id="autoresearch-constraint-based-autonomous-research" class="level2" data-number="5.6">
-<h2 data-number="5.6" class="anchored" data-anchor-id="autoresearch-constraint-based-autonomous-research"><span class="header-section-number">5.6</span> autoresearch: Constraint-Based Autonomous Research</h2>
+<section id="autoresearch-constraint-based-autonomous-research" class="level2" data-number="6.6">
+<h2 data-number="6.6" class="anchored" data-anchor-id="autoresearch-constraint-based-autonomous-research"><span class="header-section-number">6.6</span> autoresearch: Constraint-Based Autonomous Research</h2>
 <p><strong>Repository:</strong> <a href="https://github.com/karpathy/autoresearch">karpathy/autoresearch</a> <strong>Author:</strong> Andrej Karpathy</p>
 <p>An autonomous research agent that runs continuous experiments — modifying code, training models, and evaluating results — without human intervention. The key insight for academic workflows:</p>
 <ul>
@@ -5996,30 +6112,30 @@ research-spec.md  ─────────────→  preregistration-dr
 </ul>
 <p><strong>When to use it:</strong> You are running iterative computational experiments (Monte Carlo simulations, hyperparameter searches, model comparisons) and want Claude to explore the space semi-autonomously within defined constraints.</p>
 <p><strong>Example:</strong> Adapting the <code>program.md</code> pattern for a Monte Carlo study:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb42"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb42-1"><a href="#cb42-1" aria-hidden="true" tabindex="-1"></a><span class="fu"># program.md — Monte Carlo Experiment Constraints</span></span>
-<span id="cb42-2"><a href="#cb42-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb42-3"><a href="#cb42-3" aria-hidden="true" tabindex="-1"></a><span class="fu">## What You CAN Modify</span></span>
-<span id="cb42-4"><a href="#cb42-4" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>DGP parameters (sample sizes, effect sizes, correlation structures)</span>
-<span id="cb42-5"><a href="#cb42-5" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Estimator implementations (new methods, tuning parameters)</span>
-<span id="cb42-6"><a href="#cb42-6" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Number of replications (up to 10,000)</span>
-<span id="cb42-7"><a href="#cb42-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb42-8"><a href="#cb42-8" aria-hidden="true" tabindex="-1"></a><span class="fu">## What You CANNOT Modify</span></span>
-<span id="cb42-9"><a href="#cb42-9" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>prepare_data.R (data generation is frozen)</span>
-<span id="cb42-10"><a href="#cb42-10" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>evaluation metric (RMSE of ATT, lower is better)</span>
-<span id="cb42-11"><a href="#cb42-11" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Output format (results.tsv with columns: method, n, rmse, coverage)</span>
-<span id="cb42-12"><a href="#cb42-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb42-13"><a href="#cb42-13" aria-hidden="true" tabindex="-1"></a><span class="fu">## Success Metric</span></span>
-<span id="cb42-14"><a href="#cb42-14" aria-hidden="true" tabindex="-1"></a>RMSE of ATT estimate. Lower is better. Report coverage rate alongside.</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb43"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb43-1"><a href="#cb43-1" aria-hidden="true" tabindex="-1"></a><span class="fu"># program.md — Monte Carlo Experiment Constraints</span></span>
+<span id="cb43-2"><a href="#cb43-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb43-3"><a href="#cb43-3" aria-hidden="true" tabindex="-1"></a><span class="fu">## What You CAN Modify</span></span>
+<span id="cb43-4"><a href="#cb43-4" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>DGP parameters (sample sizes, effect sizes, correlation structures)</span>
+<span id="cb43-5"><a href="#cb43-5" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Estimator implementations (new methods, tuning parameters)</span>
+<span id="cb43-6"><a href="#cb43-6" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Number of replications (up to 10,000)</span>
+<span id="cb43-7"><a href="#cb43-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb43-8"><a href="#cb43-8" aria-hidden="true" tabindex="-1"></a><span class="fu">## What You CANNOT Modify</span></span>
+<span id="cb43-9"><a href="#cb43-9" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>prepare_data.R (data generation is frozen)</span>
+<span id="cb43-10"><a href="#cb43-10" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>evaluation metric (RMSE of ATT, lower is better)</span>
+<span id="cb43-11"><a href="#cb43-11" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Output format (results.tsv with columns: method, n, rmse, coverage)</span>
+<span id="cb43-12"><a href="#cb43-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb43-13"><a href="#cb43-13" aria-hidden="true" tabindex="-1"></a><span class="fu">## Success Metric</span></span>
+<span id="cb43-14"><a href="#cb43-14" aria-hidden="true" tabindex="-1"></a>RMSE of ATT estimate. Lower is better. Report coverage rate alongside.</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </section>
-<section id="stata-mcp-mcp-server-for-stata-execution" class="level2" data-number="5.7">
-<h2 data-number="5.7" class="anchored" data-anchor-id="stata-mcp-mcp-server-for-stata-execution"><span class="header-section-number">5.7</span> stata-mcp: MCP server for Stata execution</h2>
+<section id="stata-mcp-mcp-server-for-stata-execution" class="level2" data-number="6.7">
+<h2 data-number="6.7" class="anchored" data-anchor-id="stata-mcp-mcp-server-for-stata-execution"><span class="header-section-number">6.7</span> stata-mcp: MCP server for Stata execution</h2>
 <p><strong>Repository:</strong> <a href="https://github.com/SepineTam/stata-mcp">SepineTam/stata-mcp</a> <strong>Author:</strong> SepineTam (171+ stars, 91 releases, v1.17.3 as of May 2026)</p>
 <p>A mature MCP server that lets Claude Code execute Stata <code>.do</code> files via a command-guarded interface — refuses destructive shell ops (<code>!/shell/erase</code> etc.), monitors RAM, and pairs with the Stata Language Server. <strong>Install once per user:</strong> <code>claude mcp add stata-mcp --scope user -- uvx stata-mcp</code> (requires <code>uv</code> and a local Stata install).</p>
 <p><strong>Why it matters for this template:</strong> v1.9.0 added <a href="#sec-appendix"><code>/stata-replication</code></a> for Stata-first projects, which depends on this MCP server. R-first projects (the original template focus) continue to use <a href="#sec-appendix"><code>/data-analysis</code></a>; the two skills are parallel — same pipeline shape, different source language. AEA submissions where the original replication package is in Stata are the canonical use case.</p>
 <p>For end-to-end Stata workflows, see <a href=".claude/rules/stata-code-conventions.md"><code>.claude/rules/stata-code-conventions.md</code></a> (header scaffold, numbered pipeline, esttab tables, clustering discipline, AEA Data Editor compliance).</p>
 </section>
-<section id="claudecodetools-the-editor-persona" class="level2" data-number="5.8">
-<h2 data-number="5.8" class="anchored" data-anchor-id="claudecodetools-the-editor-persona"><span class="header-section-number">5.8</span> ClaudeCodeTools: The Editor Persona</h2>
+<section id="claudecodetools-the-editor-persona" class="level2" data-number="6.8">
+<h2 data-number="6.8" class="anchored" data-anchor-id="claudecodetools-the-editor-persona"><span class="header-section-number">6.8</span> ClaudeCodeTools: The Editor Persona</h2>
 <p><strong>Repository:</strong> <a href="https://github.com/aspi6246/ClaudeCodeTools">aspi6246/ClaudeCodeTools</a></p>
 <p>A collection of Claude Code personas, including “The Editor” — a deeply structured academic paper reviewer that runs seven sequential audit passes (see <a href="#pattern-15-sequential-audits">Pattern 15</a>). Notable features:</p>
 <ul>
@@ -6029,8 +6145,8 @@ research-spec.md  ─────────────→  preregistration-dr
 </ul>
 <p><strong>When to use it:</strong> You want a structured pre-submission paper review, or you’re responding to referee reports and need systematic tracking of which concerns have been addressed.</p>
 </section>
-<section id="anthropic-shipped-apr-2026-utilities" class="level2" data-number="5.9">
-<h2 data-number="5.9" class="anchored" data-anchor-id="anthropic-shipped-apr-2026-utilities"><span class="header-section-number">5.9</span> Anthropic-Shipped Apr 2026 Utilities</h2>
+<section id="anthropic-shipped-apr-2026-utilities" class="level2" data-number="6.9">
+<h2 data-number="6.9" class="anchored" data-anchor-id="anthropic-shipped-apr-2026-utilities"><span class="header-section-number">6.9</span> Anthropic-Shipped Apr 2026 Utilities</h2>
 <p>These are first-party Claude Code commands you can invoke directly without forking anything. Worth knowing because they fill gaps this template intentionally doesn’t try to fill:</p>
 <ul>
 <li><strong><code>/team-onboarding</code></strong> (Week 15) — packages your local Claude Code setup (CLAUDE.md, skills, agents, hooks, settings) into a replayable guide. Useful for lab groups: a PI configures the workflow once, the rest of the lab runs <code>/team-onboarding</code> and inherits a working copy. Complements but doesn’t replace this template’s “fork + customize” model.</li>
@@ -6044,8 +6160,8 @@ research-spec.md  ─────────────→  preregistration-dr
 </ul>
 <p>These are external to this template — invoke directly, no installation needed. Mention them as off-ramps when this template’s scope doesn’t fit.</p>
 </section>
-<section id="sec-community" class="level2" data-number="5.10">
-<h2 data-number="5.10" class="anchored" data-anchor-id="sec-community"><span class="header-section-number">5.10</span> Community Adoption</h2>
+<section id="sec-community" class="level2" data-number="6.10">
+<h2 data-number="6.10" class="anchored" data-anchor-id="sec-community"><span class="header-section-number">6.10</span> Community Adoption</h2>
 <p>As of March 2026, <strong>15+ research groups</strong> across multiple disciplines have forked and adapted this workflow for their own projects:</p>
 <ul>
 <li><strong>Economics</strong> — China innovation policy, mental health and layoffs, AIGC and stock prices, capital/labor shares in healthcare</li>
@@ -6056,8 +6172,8 @@ research-spec.md  ─────────────→  preregistration-dr
 <hr>
 </section>
 </section>
-<section id="sec-customize" class="level1" data-number="6">
-<h1 data-number="6"><span class="header-section-number">6</span> Customizing for Your Domain</h1>
+<section id="sec-customize" class="level1" data-number="7">
+<h1 data-number="7"><span class="header-section-number">7</span> Customizing for Your Domain</h1>
 <div class="callout callout-style-default callout-tip callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -6077,36 +6193,36 @@ research-spec.md  ─────────────→  preregistration-dr
 <p><strong>Forking for psych, sociology, public health, or other fields:</strong> add ~3 journal profiles, 2–3 paper types, 1 discipline card. The infrastructure (orchestrator, hooks, quality gates, peer-review pipeline) is field-agnostic and transfers without modification. The v2.0 backlog (<code>.claude/references/v2.0-backlog.md</code>) lists psychology, sociology, and public-health as candidate next breadth additions.</p>
 </div>
 </div>
-<section id="step-1-build-your-knowledge-base" class="level2" data-number="6.1">
-<h2 data-number="6.1" class="anchored" data-anchor-id="step-1-build-your-knowledge-base"><span class="header-section-number">6.1</span> Step 1: Build Your Knowledge Base</h2>
+<section id="step-1-build-your-knowledge-base" class="level2" data-number="7.1">
+<h2 data-number="7.1" class="anchored" data-anchor-id="step-1-build-your-knowledge-base"><span class="header-section-number">7.1</span> Step 1: Build Your Knowledge Base</h2>
 <p>The knowledge base (<code>.claude/rules/knowledge-base-template.md</code>) is the most domain-specific component — it’s a <a href="#rules---domain-knowledge-that-auto-loads">path-scoped rule</a> that loads automatically when Claude works on your content files. It provides skeleton tables for notation conventions, lecture progression, applications, design principles, anti-patterns, and R code pitfalls. Fill them in as you develop your project — you don’t need everything upfront.</p>
-<section id="notation-registry" class="level3" data-number="6.1.1">
-<h3 data-number="6.1.1" class="anchored" data-anchor-id="notation-registry"><span class="header-section-number">6.1.1</span> Notation Registry</h3>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb43"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb43-1"><a href="#cb43-1" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Symbol <span class="pp">|</span> Meaning <span class="pp">|</span> Introduced <span class="pp">|</span> Anti-Pattern <span class="pp">|</span></span>
-<span id="cb43-2"><a href="#cb43-2" aria-hidden="true" tabindex="-1"></a><span class="pp">|--------|---------|------------|-------------|</span></span>
-<span id="cb43-3"><a href="#cb43-3" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> $\beta$ <span class="pp">|</span> Regression coefficient <span class="pp">|</span> Lecture 1 <span class="pp">|</span> Don&#39;t use $b$ <span class="pp">|</span></span>
-<span id="cb43-4"><a href="#cb43-4" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> $\hat{\theta}$ <span class="pp">|</span> Estimator <span class="pp">|</span> Lecture 2 <span class="pp">|</span> Don&#39;t use $\hat{\beta}$ for different estimand <span class="pp">|</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<section id="notation-registry" class="level3" data-number="7.1.1">
+<h3 data-number="7.1.1" class="anchored" data-anchor-id="notation-registry"><span class="header-section-number">7.1.1</span> Notation Registry</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb44"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb44-1"><a href="#cb44-1" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Symbol <span class="pp">|</span> Meaning <span class="pp">|</span> Introduced <span class="pp">|</span> Anti-Pattern <span class="pp">|</span></span>
+<span id="cb44-2"><a href="#cb44-2" aria-hidden="true" tabindex="-1"></a><span class="pp">|--------|---------|------------|-------------|</span></span>
+<span id="cb44-3"><a href="#cb44-3" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> $\beta$ <span class="pp">|</span> Regression coefficient <span class="pp">|</span> Lecture 1 <span class="pp">|</span> Don&#39;t use $b$ <span class="pp">|</span></span>
+<span id="cb44-4"><a href="#cb44-4" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> $\hat{\theta}$ <span class="pp">|</span> Estimator <span class="pp">|</span> Lecture 2 <span class="pp">|</span> Don&#39;t use $\hat{\beta}$ for different estimand <span class="pp">|</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </section>
-<section id="applications-database" class="level3" data-number="6.1.2">
-<h3 data-number="6.1.2" class="anchored" data-anchor-id="applications-database"><span class="header-section-number">6.1.2</span> Applications Database</h3>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb44"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb44-1"><a href="#cb44-1" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Application <span class="pp">|</span> Paper <span class="pp">|</span> Dataset <span class="pp">|</span> Package <span class="pp">|</span> Lecture <span class="pp">|</span></span>
-<span id="cb44-2"><a href="#cb44-2" aria-hidden="true" tabindex="-1"></a><span class="pp">|------------|-------|---------|---------|--------|</span></span>
-<span id="cb44-3"><a href="#cb44-3" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Minimum Wage <span class="pp">|</span> Card &amp; Krueger (1994) <span class="pp">|</span> NJ/PA fast food <span class="pp">|</span> <span class="in">`fixest`</span> <span class="pp">|</span> 3 <span class="pp">|</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<section id="applications-database" class="level3" data-number="7.1.2">
+<h3 data-number="7.1.2" class="anchored" data-anchor-id="applications-database"><span class="header-section-number">7.1.2</span> Applications Database</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb45"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb45-1"><a href="#cb45-1" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Application <span class="pp">|</span> Paper <span class="pp">|</span> Dataset <span class="pp">|</span> Package <span class="pp">|</span> Lecture <span class="pp">|</span></span>
+<span id="cb45-2"><a href="#cb45-2" aria-hidden="true" tabindex="-1"></a><span class="pp">|------------|-------|---------|---------|--------|</span></span>
+<span id="cb45-3"><a href="#cb45-3" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Minimum Wage <span class="pp">|</span> Card &amp; Krueger (1994) <span class="pp">|</span> NJ/PA fast food <span class="pp">|</span> <span class="in">`fixest`</span> <span class="pp">|</span> 3 <span class="pp">|</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </section>
-<section id="validated-design-principles" class="level3" data-number="6.1.3">
-<h3 data-number="6.1.3" class="anchored" data-anchor-id="validated-design-principles"><span class="header-section-number">6.1.3</span> Validated Design Principles</h3>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb45"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb45-1"><a href="#cb45-1" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Principle <span class="pp">|</span> Evidence <span class="pp">|</span> Lectures Applied <span class="pp">|</span></span>
-<span id="cb45-2"><a href="#cb45-2" aria-hidden="true" tabindex="-1"></a><span class="pp">|-----------|----------|-----------------|</span></span>
-<span id="cb45-3"><a href="#cb45-3" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Motivation before formalism <span class="pp">|</span> DA challenge: &quot;students lost&quot; <span class="pp">|</span> All <span class="pp">|</span></span>
-<span id="cb45-4"><a href="#cb45-4" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Max 3 new symbols per slide <span class="pp">|</span> Pedagogy review caught overload <span class="pp">|</span> 2, 4 <span class="pp">|</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<section id="validated-design-principles" class="level3" data-number="7.1.3">
+<h3 data-number="7.1.3" class="anchored" data-anchor-id="validated-design-principles"><span class="header-section-number">7.1.3</span> Validated Design Principles</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb46"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb46-1"><a href="#cb46-1" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Principle <span class="pp">|</span> Evidence <span class="pp">|</span> Lectures Applied <span class="pp">|</span></span>
+<span id="cb46-2"><a href="#cb46-2" aria-hidden="true" tabindex="-1"></a><span class="pp">|-----------|----------|-----------------|</span></span>
+<span id="cb46-3"><a href="#cb46-3" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Motivation before formalism <span class="pp">|</span> DA challenge: &quot;students lost&quot; <span class="pp">|</span> All <span class="pp">|</span></span>
+<span id="cb46-4"><a href="#cb46-4" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Max 3 new symbols per slide <span class="pp">|</span> Pedagogy review caught overload <span class="pp">|</span> 2, 4 <span class="pp">|</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </section>
 </section>
-<section id="step-2-create-your-domain-reviewer" class="level2" data-number="6.2">
-<h2 data-number="6.2" class="anchored" data-anchor-id="step-2-create-your-domain-reviewer"><span class="header-section-number">6.2</span> Step 2: Create Your Domain Reviewer</h2>
+<section id="step-2-create-your-domain-reviewer" class="level2" data-number="7.2">
+<h2 data-number="7.2" class="anchored" data-anchor-id="step-2-create-your-domain-reviewer"><span class="header-section-number">7.2</span> Step 2: Create Your Domain Reviewer</h2>
 <p>Copy <code>.claude/agents/domain-reviewer.md</code> and customize the <a href="#sec-domain-reviewer">5-lens framework</a> for your field. The template provides the structure; you fill in domain-specific checks.</p>
 </section>
-<section id="step-3-adapt-your-theme" class="level2" data-number="6.3">
-<h2 data-number="6.3" class="anchored" data-anchor-id="step-3-adapt-your-theme"><span class="header-section-number">6.3</span> Step 3: Adapt Your Theme</h2>
+<section id="step-3-adapt-your-theme" class="level2" data-number="7.3">
+<h2 data-number="7.3" class="anchored" data-anchor-id="step-3-adapt-your-theme"><span class="header-section-number">7.3</span> Step 3: Adapt Your Theme</h2>
 <p>The template includes matching LaTeX and Quarto palettes. To customize:</p>
 <ol type="1">
 <li>Edit <code>Preambles/header.tex</code> (Beamer/TikZ) <strong>and</strong> <code>Quarto/theme-template.scss</code> (Quarto) together — same color names, matching HEX values.</li>
@@ -6116,41 +6232,41 @@ research-spec.md  ─────────────→  preregistration-dr
 </ol>
 <p><strong>Palette contract.</strong> The core palette names (<code>primary-blue</code>, <code>primary-gold</code>, <code>highlight-yellow</code>, <code>light-bg</code>, <code>jet</code>) must exist on both surfaces. Snippets in <code>templates/tikz-snippets/</code> currently inline their colors for standalone compilation, but real lectures that <code>\input{header}</code> inherit the palette automatically. See <a href="../Preambles/README.md"><code>Preambles/README.md</code></a> for the full contract and TikZ style library.</p>
 </section>
-<section id="sec-create-skills" class="level2" data-number="6.4">
-<h2 data-number="6.4" class="anchored" data-anchor-id="sec-create-skills"><span class="header-section-number">6.4</span> Step 4: Creating Custom Skills</h2>
+<section id="sec-create-skills" class="level2" data-number="7.4">
+<h2 data-number="7.4" class="anchored" data-anchor-id="sec-create-skills"><span class="header-section-number">7.4</span> Step 4: Creating Custom Skills</h2>
 <p>The guide includes 52 <a href="#skills---reusable-slash-commands">skills</a> for common academic tasks. But if you have repetitive workflows specific to your domain, you can create your own.</p>
-<section id="when-to-create-a-skill" class="level3" data-number="6.4.1">
-<h3 data-number="6.4.1" class="anchored" data-anchor-id="when-to-create-a-skill"><span class="header-section-number">6.4.1</span> When to Create a Skill</h3>
+<section id="when-to-create-a-skill" class="level3" data-number="7.4.1">
+<h3 data-number="7.4.1" class="anchored" data-anchor-id="when-to-create-a-skill"><span class="header-section-number">7.4.1</span> When to Create a Skill</h3>
 <p>Create a skill when: - You repeatedly explain the same 3+ step workflow to Claude - You need domain-specific quality checks (citation style, notation consistency, lab protocols) - You enforce field-specific output formats (thesis structure, journal templates) - You coordinate multi-tool workflows (data → analysis → manuscript)</p>
 <p><strong>Don’t create a skill for:</strong> - One-time tasks - Workflows that change frequently - Simple 1-2 step operations</p>
 </section>
-<section id="skill-structure" class="level3" data-number="6.4.2">
-<h3 data-number="6.4.2" class="anchored" data-anchor-id="skill-structure"><span class="header-section-number">6.4.2</span> Skill Structure</h3>
+<section id="skill-structure" class="level3" data-number="7.4.2">
+<h3 data-number="7.4.2" class="anchored" data-anchor-id="skill-structure"><span class="header-section-number">7.4.2</span> Skill Structure</h3>
 <p>Each skill is a directory in <code>.claude/skills/</code> with a <code>SKILL.md</code> file:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb46"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb46-1"><a href="#cb46-1" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
-<span id="cb46-2"><a href="#cb46-2" aria-hidden="true" tabindex="-1"></a><span class="an">name:</span><span class="co"> your-skill-name</span></span>
-<span id="cb46-3"><a href="#cb46-3" aria-hidden="true" tabindex="-1"></a><span class="an">description:</span><span class="co"> [What it does] + [When to use] + [Key capabilities]</span></span>
-<span id="cb46-4"><a href="#cb46-4" aria-hidden="true" tabindex="-1"></a><span class="an">argument-hint:</span><span class="co"> &quot;[brief hint for user]&quot;</span></span>
-<span id="cb46-5"><a href="#cb46-5" aria-hidden="true" tabindex="-1"></a><span class="an">allowed-tools:</span><span class="co"> [&quot;Read&quot;, &quot;Write&quot;, &quot;Edit&quot;, &quot;Bash&quot;, &quot;Task&quot;]</span></span>
-<span id="cb46-6"><a href="#cb46-6" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
-<span id="cb46-7"><a href="#cb46-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-8"><a href="#cb46-8" aria-hidden="true" tabindex="-1"></a><span class="fu"># Your Skill Name</span></span>
-<span id="cb46-9"><a href="#cb46-9" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-10"><a href="#cb46-10" aria-hidden="true" tabindex="-1"></a><span class="fu">## Instructions</span></span>
-<span id="cb46-11"><a href="#cb46-11" aria-hidden="true" tabindex="-1"></a>Step 1: <span class="co">[</span><span class="ot">First action with details</span><span class="co">]</span></span>
-<span id="cb46-12"><a href="#cb46-12" aria-hidden="true" tabindex="-1"></a>Step 2: <span class="co">[</span><span class="ot">Second action</span><span class="co">]</span></span>
-<span id="cb46-13"><a href="#cb46-13" aria-hidden="true" tabindex="-1"></a>...</span>
-<span id="cb46-14"><a href="#cb46-14" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-15"><a href="#cb46-15" aria-hidden="true" tabindex="-1"></a><span class="fu">## Examples</span></span>
-<span id="cb46-16"><a href="#cb46-16" aria-hidden="true" tabindex="-1"></a>Example 1: <span class="co">[</span><span class="ot">Common scenario</span><span class="co">]</span></span>
-<span id="cb46-17"><a href="#cb46-17" aria-hidden="true" tabindex="-1"></a>...</span>
-<span id="cb46-18"><a href="#cb46-18" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-19"><a href="#cb46-19" aria-hidden="true" tabindex="-1"></a><span class="fu">## Troubleshooting</span></span>
-<span id="cb46-20"><a href="#cb46-20" aria-hidden="true" tabindex="-1"></a>Error: <span class="co">[</span><span class="ot">Common error</span><span class="co">]</span></span>
-<span id="cb46-21"><a href="#cb46-21" aria-hidden="true" tabindex="-1"></a>Solution: <span class="co">[</span><span class="ot">How to fix</span><span class="co">]</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb47"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb47-1"><a href="#cb47-1" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
+<span id="cb47-2"><a href="#cb47-2" aria-hidden="true" tabindex="-1"></a><span class="an">name:</span><span class="co"> your-skill-name</span></span>
+<span id="cb47-3"><a href="#cb47-3" aria-hidden="true" tabindex="-1"></a><span class="an">description:</span><span class="co"> [What it does] + [When to use] + [Key capabilities]</span></span>
+<span id="cb47-4"><a href="#cb47-4" aria-hidden="true" tabindex="-1"></a><span class="an">argument-hint:</span><span class="co"> &quot;[brief hint for user]&quot;</span></span>
+<span id="cb47-5"><a href="#cb47-5" aria-hidden="true" tabindex="-1"></a><span class="an">allowed-tools:</span><span class="co"> [&quot;Read&quot;, &quot;Write&quot;, &quot;Edit&quot;, &quot;Bash&quot;, &quot;Task&quot;]</span></span>
+<span id="cb47-6"><a href="#cb47-6" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
+<span id="cb47-7"><a href="#cb47-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-8"><a href="#cb47-8" aria-hidden="true" tabindex="-1"></a><span class="fu"># Your Skill Name</span></span>
+<span id="cb47-9"><a href="#cb47-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-10"><a href="#cb47-10" aria-hidden="true" tabindex="-1"></a><span class="fu">## Instructions</span></span>
+<span id="cb47-11"><a href="#cb47-11" aria-hidden="true" tabindex="-1"></a>Step 1: <span class="co">[</span><span class="ot">First action with details</span><span class="co">]</span></span>
+<span id="cb47-12"><a href="#cb47-12" aria-hidden="true" tabindex="-1"></a>Step 2: <span class="co">[</span><span class="ot">Second action</span><span class="co">]</span></span>
+<span id="cb47-13"><a href="#cb47-13" aria-hidden="true" tabindex="-1"></a>...</span>
+<span id="cb47-14"><a href="#cb47-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-15"><a href="#cb47-15" aria-hidden="true" tabindex="-1"></a><span class="fu">## Examples</span></span>
+<span id="cb47-16"><a href="#cb47-16" aria-hidden="true" tabindex="-1"></a>Example 1: <span class="co">[</span><span class="ot">Common scenario</span><span class="co">]</span></span>
+<span id="cb47-17"><a href="#cb47-17" aria-hidden="true" tabindex="-1"></a>...</span>
+<span id="cb47-18"><a href="#cb47-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-19"><a href="#cb47-19" aria-hidden="true" tabindex="-1"></a><span class="fu">## Troubleshooting</span></span>
+<span id="cb47-20"><a href="#cb47-20" aria-hidden="true" tabindex="-1"></a>Error: <span class="co">[</span><span class="ot">Common error</span><span class="co">]</span></span>
+<span id="cb47-21"><a href="#cb47-21" aria-hidden="true" tabindex="-1"></a>Solution: <span class="co">[</span><span class="ot">How to fix</span><span class="co">]</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </section>
-<section id="skill-frontmatter" class="level3" data-number="6.4.3">
-<h3 data-number="6.4.3" class="anchored" data-anchor-id="skill-frontmatter"><span class="header-section-number">6.4.3</span> Complete Frontmatter Reference</h3>
+<section id="skill-frontmatter" class="level3" data-number="7.4.3">
+<h3 data-number="7.4.3" class="anchored" data-anchor-id="skill-frontmatter"><span class="header-section-number">7.4.3</span> Complete Frontmatter Reference</h3>
 <p>The YAML frontmatter controls how your skill behaves. The most-used fields:</p>
 <table class="caption-top table">
 <colgroup>
@@ -6274,8 +6390,8 @@ research-spec.md  ─────────────→  preregistration-dr
 </div>
 </div>
 </section>
-<section id="skill-dynamic-content" class="level3" data-number="6.4.4">
-<h3 data-number="6.4.4" class="anchored" data-anchor-id="skill-dynamic-content"><span class="header-section-number">6.4.4</span> Dynamic Content in Skills</h3>
+<section id="skill-dynamic-content" class="level3" data-number="7.4.4">
+<h3 data-number="7.4.4" class="anchored" data-anchor-id="skill-dynamic-content"><span class="header-section-number">7.4.4</span> Dynamic Content in Skills</h3>
 <p>Skills can include dynamic values using string substitutions and live command output:</p>
 <p><strong>String substitutions:</strong></p>
 <table class="caption-top table">
@@ -6315,14 +6431,14 @@ research-spec.md  ─────────────→  preregistration-dr
 </tbody>
 </table>
 <p><strong>Dynamic context injection</strong> with <code>`!command`</code> syntax:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb47"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb47-1"><a href="#cb47-1" aria-hidden="true" tabindex="-1"></a><span class="fu">## Context</span></span>
-<span id="cb47-2"><a href="#cb47-2" aria-hidden="true" tabindex="-1"></a>Current git status: <span class="in">`!git status --short`</span></span>
-<span id="cb47-3"><a href="#cb47-3" aria-hidden="true" tabindex="-1"></a>Recent changes: <span class="in">`!git log --oneline -5`</span></span>
-<span id="cb47-4"><a href="#cb47-4" aria-hidden="true" tabindex="-1"></a>Available lectures: <span class="in">`!ls Slides/*.tex`</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb48"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb48-1"><a href="#cb48-1" aria-hidden="true" tabindex="-1"></a><span class="fu">## Context</span></span>
+<span id="cb48-2"><a href="#cb48-2" aria-hidden="true" tabindex="-1"></a>Current git status: <span class="in">`!git status --short`</span></span>
+<span id="cb48-3"><a href="#cb48-3" aria-hidden="true" tabindex="-1"></a>Recent changes: <span class="in">`!git log --oneline -5`</span></span>
+<span id="cb48-4"><a href="#cb48-4" aria-hidden="true" tabindex="-1"></a>Available lectures: <span class="in">`!ls Slides/*.tex`</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>When Claude loads the skill, it runs these commands and injects the live output into the skill text. This is powerful for skills that need to adapt to the current project state.</p>
 </section>
-<section id="writing-effective-trigger-descriptions" class="level3" data-number="6.4.5">
-<h3 data-number="6.4.5" class="anchored" data-anchor-id="writing-effective-trigger-descriptions"><span class="header-section-number">6.4.5</span> Writing Effective Trigger Descriptions</h3>
+<section id="writing-effective-trigger-descriptions" class="level3" data-number="7.4.5">
+<h3 data-number="7.4.5" class="anchored" data-anchor-id="writing-effective-trigger-descriptions"><span class="header-section-number">7.4.5</span> Writing Effective Trigger Descriptions</h3>
 <p>The <code>description</code> field is the single most important thing you write when creating a skill. Claude reads the description of every available skill on every turn and uses it to decide whether to auto-invoke without the user typing a slash command. A vague description means a skill that only runs when the user remembers its name — defeating the point of auto-invocation.</p>
 <p><strong>The gold-standard pattern has three parts:</strong></p>
 <ol type="1">
@@ -6332,23 +6448,23 @@ research-spec.md  ─────────────→  preregistration-dr
 </ol>
 <p><strong>Example: refactoring a weak description into an A-grade one.</strong></p>
 <p>Before (weak — the skill exists but Claude won’t auto-pick it):</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb48"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb48-1"><a href="#cb48-1" aria-hidden="true" tabindex="-1"></a><span class="fu">description</span><span class="kw">:</span><span class="at"> Run the proofreading protocol on lecture files. Checks grammar, typos, overflow, consistency.</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb49"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb49-1"><a href="#cb49-1" aria-hidden="true" tabindex="-1"></a><span class="fu">description</span><span class="kw">:</span><span class="at"> Run the proofreading protocol on lecture files. Checks grammar, typos, overflow, consistency.</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>After (strong — Claude will match this from cold prompts):</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb49"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb49-1"><a href="#cb49-1" aria-hidden="true" tabindex="-1"></a><span class="fu">description</span><span class="kw">:</span><span class="at"> Read-only proofreading pass over lecture .tex or .qmd files.</span></span>
-<span id="cb49-2"><a href="#cb49-2" aria-hidden="true" tabindex="-1"></a><span class="at">  Checks grammar, typos, overflow, terminology consistency, and academic</span></span>
-<span id="cb49-3"><a href="#cb49-3" aria-hidden="true" tabindex="-1"></a><span class="at">  writing quality; produces a report without editing. Use when user says</span></span>
-<span id="cb49-4"><a href="#cb49-4" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="st">&quot;proofread&quot;</span><span class="at">, &quot;check for typos&quot;, &quot;look for grammar issues&quot;, &quot;copy-edit</span></span>
-<span id="cb49-5"><a href="#cb49-5" aria-hidden="true" tabindex="-1"></a><span class="at">  this&quot;, &quot;any writing errors?&quot;, or before a lecture release.</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb50"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb50-1"><a href="#cb50-1" aria-hidden="true" tabindex="-1"></a><span class="fu">description</span><span class="kw">:</span><span class="at"> Read-only proofreading pass over lecture .tex or .qmd files.</span></span>
+<span id="cb50-2"><a href="#cb50-2" aria-hidden="true" tabindex="-1"></a><span class="at">  Checks grammar, typos, overflow, terminology consistency, and academic</span></span>
+<span id="cb50-3"><a href="#cb50-3" aria-hidden="true" tabindex="-1"></a><span class="at">  writing quality; produces a report without editing. Use when user says</span></span>
+<span id="cb50-4"><a href="#cb50-4" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="st">&quot;proofread&quot;</span><span class="at">, &quot;check for typos&quot;, &quot;look for grammar issues&quot;, &quot;copy-edit</span></span>
+<span id="cb50-5"><a href="#cb50-5" aria-hidden="true" tabindex="-1"></a><span class="at">  this&quot;, &quot;any writing errors?&quot;, or before a lecture release.</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p><strong>The test:</strong> imagine a teammate who has never seen your skill list types <code>&quot;can you look for writing errors in Lecture 3?&quot;</code>. Does your description contain enough lexical overlap that Claude would match it against competing skills? If not, add more trigger phrases.</p>
 <p><strong>Another good example (disambiguation):</strong></p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb50"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb50-1"><a href="#cb50-1" aria-hidden="true" tabindex="-1"></a><span class="fu">description</span><span class="kw">:</span><span class="at"> Interactive interview that formalizes a fuzzy research idea into</span></span>
-<span id="cb50-2"><a href="#cb50-2" aria-hidden="true" tabindex="-1"></a><span class="at">  a structured spec (RQ, hypotheses, identification, data needs, empirical</span></span>
-<span id="cb50-3"><a href="#cb50-3" aria-hidden="true" tabindex="-1"></a><span class="at">  strategy). Use when user says &quot;interview me&quot;, &quot;help me think through this</span></span>
-<span id="cb50-4"><a href="#cb50-4" aria-hidden="true" tabindex="-1"></a><span class="at">  idea&quot;, &quot;I have a half-baked idea&quot;. Multi-turn Q&amp;A; saves spec to disk.</span></span>
-<span id="cb50-5"><a href="#cb50-5" aria-hidden="true" tabindex="-1"></a><span class="at">  NOT for lit review (/lit-review) or ideation from scratch (/research-ideation).</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb51"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb51-1"><a href="#cb51-1" aria-hidden="true" tabindex="-1"></a><span class="fu">description</span><span class="kw">:</span><span class="at"> Interactive interview that formalizes a fuzzy research idea into</span></span>
+<span id="cb51-2"><a href="#cb51-2" aria-hidden="true" tabindex="-1"></a><span class="at">  a structured spec (RQ, hypotheses, identification, data needs, empirical</span></span>
+<span id="cb51-3"><a href="#cb51-3" aria-hidden="true" tabindex="-1"></a><span class="at">  strategy). Use when user says &quot;interview me&quot;, &quot;help me think through this</span></span>
+<span id="cb51-4"><a href="#cb51-4" aria-hidden="true" tabindex="-1"></a><span class="at">  idea&quot;, &quot;I have a half-baked idea&quot;. Multi-turn Q&amp;A; saves spec to disk.</span></span>
+<span id="cb51-5"><a href="#cb51-5" aria-hidden="true" tabindex="-1"></a><span class="at">  NOT for lit review (/lit-review) or ideation from scratch (/research-ideation).</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>The final sentence — “NOT for X, use /Y instead” — is the disambiguation clause. Two skills with overlapping descriptions will split Claude’s routing probability; the explicit “not for” resolves the tie.</p>
 <p><strong>Bad (too vague — will never auto-invoke):</strong></p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb51"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb51-1"><a href="#cb51-1" aria-hidden="true" tabindex="-1"></a><span class="fu">description</span><span class="kw">:</span><span class="at"> Helps with citations</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb52"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb52-1"><a href="#cb52-1" aria-hidden="true" tabindex="-1"></a><span class="fu">description</span><span class="kw">:</span><span class="at"> Helps with citations</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p><strong>Checklist before shipping a new skill:</strong></p>
 <ul class="task-list">
 <li><label><input type="checkbox">Starts with a verb + object.</label></li>
@@ -6358,8 +6474,8 @@ research-spec.md  ─────────────→  preregistration-dr
 <li><label><input type="checkbox">Fits in roughly 2–4 lines (longer descriptions get truncated in Claude’s skill index).</label></li>
 </ul>
 </section>
-<section id="domain-specific-examples" class="level3" data-number="6.4.6">
-<h3 data-number="6.4.6" class="anchored" data-anchor-id="domain-specific-examples"><span class="header-section-number">6.4.6</span> Domain-Specific Examples</h3>
+<section id="domain-specific-examples" class="level3" data-number="7.4.6">
+<h3 data-number="7.4.6" class="anchored" data-anchor-id="domain-specific-examples"><span class="header-section-number">7.4.6</span> Domain-Specific Examples</h3>
 <div class="tabset-margin-container"></div><div class="panel-tabset">
 <ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-3-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-3-1" role="tab" aria-controls="tabset-3-1" aria-selected="true" href>Econometrics</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-3-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-3-2" role="tab" aria-controls="tabset-3-2" aria-selected="false" href>Experimental Sciences</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-3-3-tab" data-bs-toggle="tab" data-bs-target="#tabset-3-3" role="tab" aria-controls="tabset-3-3" aria-selected="false" href>Literature Review</a></li></ul>
 <div class="tab-content">
@@ -6384,12 +6500,12 @@ research-spec.md  ─────────────→  preregistration-dr
 </div>
 </div>
 </section>
-<section id="quick-start" class="level3" data-number="6.4.7">
-<h3 data-number="6.4.7" class="anchored" data-anchor-id="quick-start"><span class="header-section-number">6.4.7</span> Quick Start</h3>
+<section id="quick-start" class="level3" data-number="7.4.7">
+<h3 data-number="7.4.7" class="anchored" data-anchor-id="quick-start"><span class="header-section-number">7.4.7</span> Quick Start</h3>
 <ol type="1">
 <li><p><strong>Copy the template:</strong></p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb52"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb52-1"><a href="#cb52-1" aria-hidden="true" tabindex="-1"></a><span class="fu">mkdir</span> <span class="at">-p</span> .claude/skills/your-skill-name</span>
-<span id="cb52-2"><a href="#cb52-2" aria-hidden="true" tabindex="-1"></a><span class="fu">cp</span> templates/skill-template.md .claude/skills/your-skill-name/SKILL.md</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div></li>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb53"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb53-1"><a href="#cb53-1" aria-hidden="true" tabindex="-1"></a><span class="fu">mkdir</span> <span class="at">-p</span> .claude/skills/your-skill-name</span>
+<span id="cb53-2"><a href="#cb53-2" aria-hidden="true" tabindex="-1"></a><span class="fu">cp</span> templates/skill-template.md .claude/skills/your-skill-name/SKILL.md</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div></li>
 <li><p><strong>Customize for your domain:</strong></p>
 <ul>
 <li>Replace trigger phrases with your field’s terminology</li>
@@ -6426,8 +6542,8 @@ research-spec.md  ─────────────→  preregistration-dr
 </div>
 </section>
 </section>
-<section id="tips-from-6-sessions-of-iteration" class="level2" data-number="6.5">
-<h2 data-number="6.5" class="anchored" data-anchor-id="tips-from-6-sessions-of-iteration"><span class="header-section-number">6.5</span> Tips from 6+ Sessions of Iteration</h2>
+<section id="tips-from-6-sessions-of-iteration" class="level2" data-number="7.5">
+<h2 data-number="7.5" class="anchored" data-anchor-id="tips-from-6-sessions-of-iteration"><span class="header-section-number">7.5</span> Tips from 6+ Sessions of Iteration</h2>
 <ol type="1">
 <li><strong>Keep CLAUDE.md under 150 lines.</strong> Claude follows ~150 instructions reliably. A 400-line CLAUDE.md means rules get silently ignored. Use path-scoped rules for detailed standards.</li>
 <li><strong>Add rules incrementally.</strong> Don’t try to write all rules upfront. Add them when you discover patterns. Use <code>paths:</code> frontmatter so they only load when relevant.</li>
@@ -6440,7 +6556,7 @@ research-spec.md  ─────────────→  preregistration-dr
 <li><strong>Use <code>CLAUDE.local.md</code> for personal overrides.</strong> This file is automatically gitignored and loaded alongside <code>CLAUDE.md</code>. Put machine-specific paths, personal preferences, and local tool versions here — they won’t pollute the shared repo.</li>
 </ol>
 <div class="callout callout-style-default callout-note callout-titled">
-<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-46-contents" aria-controls="callout-46" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-47-contents" aria-controls="callout-47" aria-expanded="false" aria-label="Toggle callout">
 <div class="callout-icon-container">
 <i class="callout-icon"></i>
 </div>
@@ -6449,11 +6565,11 @@ research-spec.md  ─────────────→  preregistration-dr
 </div>
 <div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
 </div>
-<div id="callout-46" class="callout-46-contents callout-collapse collapse">
+<div id="callout-47" class="callout-47-contents callout-collapse collapse">
 <div class="callout-body-container callout-body">
 <p>For capabilities beyond file editing and shell commands — web search during literature review, database queries for replication, or reference manager integration (Zotero, Mendeley) — Claude Code supports <a href="https://modelcontextprotocol.io">MCP servers</a>. Configure them in <code>.claude/settings.json</code> under <code>&quot;mcpServers&quot;</code>. Start with skills and agents first; add MCP when you need external integrations.</p>
-<section id="extending-with-plugins" class="level2" data-number="6.6">
-<h2 data-number="6.6" class="anchored" data-anchor-id="extending-with-plugins"><span class="header-section-number">6.6</span> Extending with Plugins</h2>
+<section id="extending-with-plugins" class="level2" data-number="7.6">
+<h2 data-number="7.6" class="anchored" data-anchor-id="extending-with-plugins"><span class="header-section-number">7.6</span> Extending with Plugins</h2>
 <p>Claude Code supports <strong>plugins</strong> — bundled collections of skills, agents, hooks, and MCP servers that can be installed from git repositories. Use <code>/plugin</code> to browse and manage plugins (it has a Discover tab for finding new ones). Plugins are a newer extension point; start with skills and rules (which you control entirely) before adopting third-party plugins.</p>
 </section>
 </div>
@@ -6462,10 +6578,10 @@ research-spec.md  ─────────────→  preregistration-dr
 <hr>
 </section>
 </section>
-<section id="sec-appendix" class="level1" data-number="7">
-<h1 data-number="7"><span class="header-section-number">7</span> Appendix: File Reference</h1>
-<section id="all-agents" class="level2" data-number="7.1">
-<h2 data-number="7.1" class="anchored" data-anchor-id="all-agents"><span class="header-section-number">7.1</span> All Agents</h2>
+<section id="sec-appendix" class="level1" data-number="8">
+<h1 data-number="8"><span class="header-section-number">8</span> Appendix: File Reference</h1>
+<section id="all-agents" class="level2" data-number="8.1">
+<h2 data-number="8.1" class="anchored" data-anchor-id="all-agents"><span class="header-section-number">8.1</span> All Agents</h2>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 31%">
@@ -6573,8 +6689,8 @@ research-spec.md  ─────────────→  preregistration-dr
 </tbody>
 </table>
 </section>
-<section id="all-skills" class="level2" data-number="7.2">
-<h2 data-number="7.2" class="anchored" data-anchor-id="all-skills"><span class="header-section-number">7.2</span> All Skills</h2>
+<section id="all-skills" class="level2" data-number="8.2">
+<h2 data-number="8.2" class="anchored" data-anchor-id="all-skills"><span class="header-section-number">8.2</span> All Skills</h2>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 25%">
@@ -6842,8 +6958,8 @@ research-spec.md  ─────────────→  preregistration-dr
 </tbody>
 </table>
 </section>
-<section id="all-rules" class="level2" data-number="7.3">
-<h2 data-number="7.3" class="anchored" data-anchor-id="all-rules"><span class="header-section-number">7.3</span> All Rules</h2>
+<section id="all-rules" class="level2" data-number="8.3">
+<h2 data-number="8.3" class="anchored" data-anchor-id="all-rules"><span class="header-section-number">8.3</span> All Rules</h2>
 <p><strong>Always-on</strong> (load every session):</p>
 <table class="caption-top table">
 <colgroup>
@@ -6987,50 +7103,92 @@ research-spec.md  ─────────────→  preregistration-dr
 <td><code>.tex</code>, <code>.qmd</code>, <code>Preambles/</code>, <code>scripts/R/**</code></td>
 </tr>
 <tr class="even">
-<td>Cross-Artifact Review</td>
-<td><code>cross-artifact-review.md</code></td>
-<td><code>master_supporting_docs/</code>, <code>.tex</code>, <code>.qmd</code></td>
-</tr>
-<tr class="odd">
 <td>Summary–Body Parity</td>
 <td><code>summary-parity.md</code></td>
 <td><code>CHANGELOG.md</code>, <code>README.md</code>, <code>.qmd</code>, skill/rule/agent <code>.md</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Post-Flight Verification</td>
 <td><code>post-flight-verification.md</code></td>
 <td>skills that generate factual claims (<code>/lit-review</code>, <code>/research-ideation</code>, <code>/respond-to-referees</code>, <code>/review-paper</code>, <code>/interview-me</code>)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Model Routing</td>
 <td><code>model-routing.md</code></td>
 <td><code>.claude/agents/**/*.md</code>, <code>.claude/skills/**/SKILL.md</code> — 70/20/10 architect/editor split, per-agent <code>model:</code> field guidance (v1.9.0)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Stata Code Conventions</td>
 <td><code>stata-code-conventions.md</code></td>
 <td><code>**/*.do</code>, <code>scripts/stata/**</code> — header scaffold, numbered pipeline, esttab tables, clustering discipline, AEA compliance (v1.9.0)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Simulation Conventions</td>
 <td><code>simulation-conventions.md</code></td>
 <td><code>**/*simulation*.R</code>, <code>**/*_sim.R</code>, <code>explorations/**</code> — Monte Carlo discipline: DGP/estimand, L’Ecuyer seeding, Monte Carlo SE, coverage-vs-truth, raw-result storage (v1.10.0)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>R Package Conventions</td>
 <td><code>r-package-conventions.md</code></td>
 <td><code>R/**</code>, <code>tests/**</code>, <code>DESCRIPTION</code>, <code>NAMESPACE</code>, <code>man/**</code> — package-source standards: no <code>library()</code> in <code>R/</code>, roxygen NAMESPACE, Imports/Suggests, testthat 3e, CRAN policy (v1.10.0)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Confidential Data</td>
 <td><code>confidential-data.md</code></td>
 <td>restricted/confidential data paths — no raw confidential data in git, disclosure-avoidance discipline, used by <code>/disclosure-check</code> / <code>/replication-package</code> / <code>/data-management-plan</code> (v2.0)</td>
 </tr>
 </tbody>
 </table>
+<section id="on-demand-references-not-rules" class="level3" data-number="8.3.1">
+<h3 data-number="8.3.1" class="anchored" data-anchor-id="on-demand-references-not-rules"><span class="header-section-number">8.3.1</span> On-Demand References (not rules)</h3>
+<p>Some protocols are too long, and too narrow, to load in every session. They live in <code>.claude/references/</code> as <strong>global references</strong> — plain files with no <code>paths:</code> frontmatter, so Claude Code never auto-loads them. A skill reads one deliberately, in full, when its own detection step decides the protocol applies.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 29%">
+<col style="width: 16%">
+<col style="width: 24%">
+<col style="width: 29%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Reference</th>
+<th>File</th>
+<th>Read by</th>
+<th>Read when</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Cross-Artifact Review</td>
+<td><code>.claude/references/cross-artifact-review.md</code></td>
+<td><code>/review-paper</code> (and cited by <code>/stata-replication</code>)</td>
+<td>Step 0 detection finds a paper↔︎code signal: <code>\input{scripts/...}</code>, a <code>%% source:</code> comment, a numeric claim beside a sibling <code>scripts/*/</code> directory, or a table label matching <code>scripts/*/_outputs/</code>. Skipped entirely for <code>--no-cross-artifact</code> and for theory papers with no signal.</td>
+</tr>
+<tr class="even">
+<td>Orchestration Schemas</td>
+<td><code>.claude/references/orchestration-schemas.md</code></td>
+<td>fan-out skills</td>
+<td>when a skill spawns reviewers and must reduce typed findings</td>
+</tr>
+<tr class="odd">
+<td>Journal Profiles</td>
+<td><code>.claude/references/journal-profiles.md</code></td>
+<td><code>/review-paper --peer</code></td>
+<td>when a target journal is named</td>
+</tr>
+<tr class="even">
+<td>Discipline Cards</td>
+<td><code>.claude/references/discipline-cards.md</code></td>
+<td><code>/research-ideation</code>, <code>/interview-me</code>, <code>/preregister</code></td>
+<td>when a field is selected</td>
+</tr>
+</tbody>
+</table>
+<p>This is a <strong>global</strong> location, not a skill-owned subdirectory: <code>cross-artifact-review.md</code> has more than one caller, and no skill in this template has a subdirectory. It was a path-scoped rule until v2.1; it is not one now.</p>
 </section>
-<section id="hooks" class="level2" data-number="7.4">
-<h2 data-number="7.4" class="anchored" data-anchor-id="hooks"><span class="header-section-number">7.4</span> Hooks</h2>
+</section>
+<section id="hooks" class="level2" data-number="8.4">
+<h2 data-number="8.4" class="anchored" data-anchor-id="hooks"><span class="header-section-number">8.4</span> Hooks</h2>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 23%">
@@ -7150,57 +7308,57 @@ research-spec.md  ─────────────→  preregistration-dr
 </tbody>
 </table>
 </section>
-<section id="troubleshooting" class="level2" data-number="7.5">
-<h2 data-number="7.5" class="anchored" data-anchor-id="troubleshooting"><span class="header-section-number">7.5</span> Troubleshooting</h2>
-<section id="latex-wont-compile" class="level3" data-number="7.5.1">
-<h3 data-number="7.5.1" class="anchored" data-anchor-id="latex-wont-compile"><span class="header-section-number">7.5.1</span> LaTeX Won’t Compile</h3>
+<section id="troubleshooting" class="level2" data-number="8.5">
+<h2 data-number="8.5" class="anchored" data-anchor-id="troubleshooting"><span class="header-section-number">8.5</span> Troubleshooting</h2>
+<section id="latex-wont-compile" class="level3" data-number="8.5.1">
+<h3 data-number="8.5.1" class="anchored" data-anchor-id="latex-wont-compile"><span class="header-section-number">8.5.1</span> LaTeX Won’t Compile</h3>
 <p><strong>Symptom:</strong> <code>xelatex</code> errors or missing packages.</p>
 <p><strong>Fix:</strong> 1. Check you have XeLaTeX installed: <code>which xelatex</code> 2. Ensure <code>TEXINPUTS</code> includes <code>Preambles/</code>: the <code>/compile-latex</code> skill handles this 3. Missing package? Install via TeX Live: <code>tlmgr install [package]</code></p>
 </section>
-<section id="quarto-wont-render" class="level3" data-number="7.5.2">
-<h3 data-number="7.5.2" class="anchored" data-anchor-id="quarto-wont-render"><span class="header-section-number">7.5.2</span> Quarto Won’t Render</h3>
+<section id="quarto-wont-render" class="level3" data-number="8.5.2">
+<h3 data-number="8.5.2" class="anchored" data-anchor-id="quarto-wont-render"><span class="header-section-number">8.5.2</span> Quarto Won’t Render</h3>
 <p><strong>Symptom:</strong> <code>quarto render</code> fails or produces broken HTML.</p>
 <p><strong>Fix:</strong> 1. Check Quarto version: <code>quarto --version</code> (need 1.3+) 2. Check for syntax errors in YAML frontmatter 3. Missing TikZ SVGs? Run <code>/extract-tikz</code> first</p>
 </section>
-<section id="hooks-not-firing" class="level3" data-number="7.5.3">
-<h3 data-number="7.5.3" class="anchored" data-anchor-id="hooks-not-firing"><span class="header-section-number">7.5.3</span> Hooks Not Firing</h3>
+<section id="hooks-not-firing" class="level3" data-number="8.5.3">
+<h3 data-number="8.5.3" class="anchored" data-anchor-id="hooks-not-firing"><span class="header-section-number">8.5.3</span> Hooks Not Firing</h3>
 <p><strong>Symptom:</strong> No context warnings, no auto-written session log, no git guardrails firing.</p>
 <p><strong>Fix:</strong> 1. Check hooks are configured: <code>cat .claude/settings.json | grep hooks</code> 2. Ensure Python 3 is available: <code>which python3</code> 3. Check hook file permissions: <code>ls -la .claude/hooks/</code></p>
 </section>
-<section id="claude-ignores-rules" class="level3" data-number="7.5.4">
-<h3 data-number="7.5.4" class="anchored" data-anchor-id="claude-ignores-rules"><span class="header-section-number">7.5.4</span> Claude Ignores Rules</h3>
+<section id="claude-ignores-rules" class="level3" data-number="8.5.4">
+<h3 data-number="8.5.4" class="anchored" data-anchor-id="claude-ignores-rules"><span class="header-section-number">8.5.4</span> Claude Ignores Rules</h3>
 <p><strong>Symptom:</strong> Claude doesn’t follow conventions in <code>.claude/rules/</code>.</p>
 <p><strong>Fix:</strong> 1. Rules use <code>paths:</code> frontmatter — check the path matches your files 2. Too many rules? Claude follows ~150 instructions reliably. Consolidate. 3. Try: <em>“Read <code>.claude/rules/[rule].md</code> and follow it for this task”</em></p>
 </section>
-<section id="context-lost-after-compaction" class="level3" data-number="7.5.5">
-<h3 data-number="7.5.5" class="anchored" data-anchor-id="context-lost-after-compaction"><span class="header-section-number">7.5.5</span> Context Lost After Compaction</h3>
+<section id="context-lost-after-compaction" class="level3" data-number="8.5.5">
+<h3 data-number="8.5.5" class="anchored" data-anchor-id="context-lost-after-compaction"><span class="header-section-number">8.5.5</span> Context Lost After Compaction</h3>
 <p><strong>Symptom:</strong> Claude forgets what you were working on.</p>
 <p><strong>Fix:</strong> 1. Point Claude to the plan: <em>“Read <code>quality_reports/plans/[latest].md</code>”</em> 2. Check session log: <em>“Read <code>quality_reports/session_logs/[latest].md</code>”</em> 3. The <code>post-compact-restore.py</code> hook should print recovery info automatically</p>
 </section>
-<section id="quality-score-too-low" class="level3" data-number="7.5.6">
-<h3 data-number="7.5.6" class="anchored" data-anchor-id="quality-score-too-low"><span class="header-section-number">7.5.6</span> Quality Score Too Low</h3>
+<section id="quality-score-too-low" class="level3" data-number="8.5.6">
+<h3 data-number="8.5.6" class="anchored" data-anchor-id="quality-score-too-low"><span class="header-section-number">8.5.6</span> Quality Score Too Low</h3>
 <p><strong>Symptom:</strong> Score stuck below 80, can’t commit.</p>
 <p><strong>Fix:</strong> 1. Run <code>/slide-excellence</code> to get detailed issue breakdown 2. Fix critical issues first (they cost -10 to -20 points each) 3. Ask Claude: <em>“What are the remaining critical issues?”</em></p>
 </section>
-<section id="skills-not-auto-invoked" class="level3" data-number="7.5.7">
-<h3 data-number="7.5.7" class="anchored" data-anchor-id="skills-not-auto-invoked"><span class="header-section-number">7.5.7</span> Skills Not Auto-Invoked</h3>
+<section id="skills-not-auto-invoked" class="level3" data-number="8.5.7">
+<h3 data-number="8.5.7" class="anchored" data-anchor-id="skills-not-auto-invoked"><span class="header-section-number">8.5.7</span> Skills Not Auto-Invoked</h3>
 <p><strong>Symptom:</strong> Claude doesn’t use skills when you describe a task.</p>
 <p><strong>Fix:</strong> 1. Be explicit in your request: <em>“Review my slides for grammar and layout issues”</em> 2. Check skill has auto-invocation enabled (no <code>disable-model-invocation: true</code>) 3. Skill descriptions help Claude know when to use them — check they’re clear</p>
 </section>
-<section id="plans-saved-to-wrong-directory" class="level3" data-number="7.5.8">
-<h3 data-number="7.5.8" class="anchored" data-anchor-id="plans-saved-to-wrong-directory"><span class="header-section-number">7.5.8</span> Plans Saved to Wrong Directory</h3>
+<section id="plans-saved-to-wrong-directory" class="level3" data-number="8.5.8">
+<h3 data-number="8.5.8" class="anchored" data-anchor-id="plans-saved-to-wrong-directory"><span class="header-section-number">8.5.8</span> Plans Saved to Wrong Directory</h3>
 <p><strong>Symptom:</strong> Plans save to <code>~/.claude/plans/</code> instead of your project directory. Can’t track plans in git.</p>
 <p><strong>Fix:</strong> Add to <code>.claude/settings.json</code>:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb53"><pre class="sourceCode json code-with-copy"><code class="sourceCode json"><span id="cb53-1"><a href="#cb53-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
-<span id="cb53-2"><a href="#cb53-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;plansDirectory&quot;</span><span class="fu">:</span> <span class="st">&quot;quality_reports/plans&quot;</span></span>
-<span id="cb53-3"><a href="#cb53-3" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb54"><pre class="sourceCode json code-with-copy"><code class="sourceCode json"><span id="cb54-1"><a href="#cb54-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb54-2"><a href="#cb54-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;plansDirectory&quot;</span><span class="fu">:</span> <span class="st">&quot;quality_reports/plans&quot;</span></span>
+<span id="cb54-3"><a href="#cb54-3" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>This tells Claude Code to save plans inside your project where they can be version-controlled.</p>
 <hr>
 </section>
 </section>
 </section>
-<section id="sec-acknowledgments" class="level1" data-number="8">
-<h1 data-number="8"><span class="header-section-number">8</span> Standing on Shoulders</h1>
+<section id="sec-acknowledgments" class="level1" data-number="9">
+<h1 data-number="9"><span class="header-section-number">9</span> Standing on Shoulders</h1>
 <p>This guide builds on the work of many. We are grateful to these projects and their authors.</p>
 <p><strong>Core Infrastructure:</strong></p>
 <ul>
