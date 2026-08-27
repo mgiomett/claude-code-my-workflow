@@ -944,6 +944,49 @@ case("S6 a SUBSTITUTED path FAILS",
      lambda: _scope_paths([p for p in X1_PATHS if p != "guide/**"] + ["docs/**"]) == FAIL)
 
 
+def _scope_without_mg(body: str | None) -> int:
+    """The treatment profile scored against a tree where meta-governance.md is
+    absent, or present but unscoped. `body=None` omits the file entirely."""
+    with tempfile.TemporaryDirectory() as td:
+        rd = pathlib.Path(td) / "rules"; rd.mkdir(parents=True)
+        for n in UNCOND_4:
+            (rd / n).write_text("# fixture\n")
+        if body is not None:
+            (rd / MG).write_text(body)
+        return subprocess.run(
+            [sys.executable, str(SCOPE), "--profile",
+             str(PROFILES / "x1-treatment.json"), "--rules-dir", str(rd)],
+            capture_output=True, text=True).returncode
+
+
+case("S6 expected treatment rule ABSENT entirely FAILS",
+     lambda: _scope_without_mg(None) == FAIL)
+
+case("S6 expected treatment rule present but with NO paths: FAILS",
+     lambda: _scope_without_mg("# no frontmatter\n") == FAIL)
+
+
+def _scope_uses_given_rules_dir() -> bool:
+    """The absent-rule failure must come from the SCANNED --rules-dir, never
+    from the public repo's own .claude/rules/ (where meta-governance.md does
+    exist). If the check silently fell back, this case would pass by accident."""
+    with tempfile.TemporaryDirectory() as td:
+        rd = pathlib.Path(td) / "rules"; rd.mkdir(parents=True)
+        for n in UNCOND_4:
+            (rd / n).write_text("# fixture\n")
+        r = subprocess.run(
+            [sys.executable, str(SCOPE), "--profile",
+             str(PROFILES / "x1-treatment.json"), "--rules-dir", str(rd)],
+            capture_output=True, text=True)
+        return (r.returncode == FAIL and "ABSENT from" in r.stdout
+                and str(rd) in r.stdout
+                and str(REPO / ".claude" / "rules") not in r.stdout)
+
+
+case("S6 the absence is judged against the scanned --rules-dir, not the repo's",
+     _scope_uses_given_rules_dir)
+
+
 # ---- 18. settings parity and session accounting ----------------------------
 
 case("SET eval/settings.eval.json satisfies the registered contract",

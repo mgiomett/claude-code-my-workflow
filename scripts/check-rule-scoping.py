@@ -204,6 +204,20 @@ def main() -> int:
                 warns.append(f"S5 {name}: pattern {pat!r} matches no tracked file "
                              f"(fine if the files are not created yet)")
 
+    # S6 presence: a rule the profile pins with `expected_paths` must EXIST in
+    # the scanned directory. S6 previously fired only when the loop happened to
+    # encounter the rule, so a tree that simply omitted `meta-governance.md`
+    # passed the treatment profile — the strongest possible failure of the
+    # treatment (the rule is not there at all) scored as success.
+    # `rules_dir` is the scanned directory, which is `--rules-dir` when given;
+    # it must never fall back to the repo's own .claude/rules/.
+    for pinned in sorted(expected_paths):
+        if not (rules_dir / pinned).is_file():
+            fails.append(
+                f"S6 {pinned}: profile {profile_path.name} pins an exact scope for "
+                f"this rule, but the file is ABSENT from {rules_dir} — a tree "
+                f"missing the treatment-owned rule is not the treatment")
+
     for orphan in sorted(set(allow) - set(uncond)):
         fails.append(f"S2 {orphan}: allowed as unconditional by profile "
                      f"{profile_path.name} but it is path-scoped or absent — "
