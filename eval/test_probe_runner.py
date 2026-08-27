@@ -329,6 +329,7 @@ case("STATIC v2 captures the child exit code and the watchdog flag",
 # ---------- 1. subprocess / watchdog ----------------------------------------
 
 NO_COST = object()          # sentinel: omit total_cost_usd entirely
+NO_IS_ERROR = object()      # sentinel: omit is_error entirely
 
 
 def _stream(tmp: pathlib.Path, *, reads=None, final="PROBE COMPLETE",
@@ -354,8 +355,10 @@ def _stream(tmp: pathlib.Path, *, reads=None, final="PROBE COMPLETE",
             e["request_id"] = rids[i] if i < len(rids) else rids[-1]
         ev.append(e)
     if not omit_result:
-        r = {"type": "result", "subtype": result_subtype, "is_error": is_error,
+        r = {"type": "result", "subtype": result_subtype,
              "result": final, "num_turns": turns}
+        if is_error is not NO_IS_ERROR:
+            r["is_error"] = is_error
         if cost is not NO_COST:
             r["total_cost_usd"] = cost
         ev.append(r)
@@ -949,6 +952,39 @@ def _prep_refuses_existing_base() -> bool:
 
 case("PREP an existing base is REFUSED and its sentinel survives byte-identically",
      _prep_refuses_existing_base)
+
+
+# ---------- is_error must be present and exactly boolean false --------------
+#
+# The old check was `if result.get("is_error"):` -- a truthiness test, which
+# treats a MISSING field, null, numeric 0 and "" as "no error". A field that is
+# absent has not asserted success; it has said nothing.
+
+case("ISERR a MISSING is_error is VOID (absence asserts nothing)",
+     lambda: _has(_contract(is_error=NO_IS_ERROR), "RESULT_IS_ERROR_MISSING"))
+
+case("ISERR a null is_error is VOID",
+     lambda: _has(_contract(is_error=None), "RESULT_IS_ERROR_NOT_BOOL"))
+
+case("ISERR numeric 0 is VOID even though 0 == False in Python",
+     lambda: _has(_contract(is_error=0), "RESULT_IS_ERROR_NOT_BOOL"))
+
+case('ISERR the string "false" is VOID',
+     lambda: _has(_contract(is_error="false"), "RESULT_IS_ERROR_NOT_BOOL"))
+
+case("ISERR the empty string is VOID (falsy, but not a boolean)",
+     lambda: _has(_contract(is_error=""), "RESULT_IS_ERROR_NOT_BOOL"))
+
+case("ISERR boolean true remains VOID",
+     lambda: _has(_contract(is_error=True), "RESULT_IS_ERROR"))
+
+case("ISERR boolean false is the ONLY accepted value",
+     lambda: not any(r.startswith("RESULT_IS_ERROR")
+                     for r in _contract(is_error=False)))
+
+case("ISERR 0 and False are distinguished, though Python equates them",
+     lambda: (0 == False) and _has(_contract(is_error=0), "RESULT_IS_ERROR_NOT_BOOL")
+             and not _has(_contract(is_error=False), "RESULT_IS_ERROR_NOT_BOOL"))
 
 
 def main() -> int:

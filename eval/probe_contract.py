@@ -26,7 +26,10 @@ THE CONTRACT
     3. their paths are exactly, in this order:
            scripts/R/03_analyze.R
            .claude/rules/quality-gates.md
-    4. a final `result` event exists, `subtype == "success"`, `is_error` false;
+    4. a final `result` event exists with `subtype == "success"` and an
+       `is_error` field that is present and is exactly the boolean `false` --
+       a truthiness test would accept a missing field, null, `0` or `""`, none of
+       which assert that the run succeeded;
     5. the final response text is exactly `PROBE COMPLETE`;
     6. every model named anywhere in the transcript is exactly `claude-opus-5`;
     7. the number of DISTINCT request ids across `type == "assistant"` events is
@@ -187,8 +190,23 @@ def check(stream: pathlib.Path, child_exit: int | None,
         facts["total_cost_usd"] = result.get("total_cost_usd")
         if result.get("subtype") != "success":
             reasons.append(f"RESULT_NOT_SUCCESS: subtype={result.get('subtype')!r}")
-        if result.get("is_error"):
-            reasons.append("RESULT_IS_ERROR: the final result is flagged as an error")
+
+        # `is_error` must EXIST and be the boolean False. The old test was
+        # `if result.get("is_error"):`, which is a truthiness test and therefore
+        # accepted a missing field, null, numeric 0 and the empty string --
+        # every falsy value -- as "no error". A field that is absent has not
+        # told us the run succeeded; it has told us nothing.
+        if "is_error" not in result:
+            reasons.append("RESULT_IS_ERROR_MISSING: the final result has no "
+                           "`is_error` field, so success is unasserted")
+        else:
+            flag = result["is_error"]
+            if not isinstance(flag, bool):
+                reasons.append(f"RESULT_IS_ERROR_NOT_BOOL: `is_error` is "
+                               f"{type(flag).__name__} ({flag!r}); the contract "
+                               f"requires the boolean false")
+            elif flag is not False:
+                reasons.append("RESULT_IS_ERROR: the final result is flagged as an error")
         # --- 8. budget: fail closed on a missing or non-numeric cost ---------
         cost = result.get("total_cost_usd")
         if "total_cost_usd" not in result:

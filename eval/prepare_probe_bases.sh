@@ -3,7 +3,14 @@
 # prepare_probe_bases.sh — build the three disposable probe worktrees and REGISTER
 # their identity in eval/probe_bases.lock.json.
 #
-#   ./eval/prepare_probe_bases.sh
+#   ./eval/prepare_probe_bases.sh              build the bases and write the lock
+#   ./eval/prepare_probe_bases.sh --relock     rewrite the lock ONLY
+#
+# `--relock` exists because the runtime modules are themselves pinned: correcting
+# one of them invalidates the lock without invalidating the probe bases. Relock
+# re-reads the EXISTING worktrees and rewrites the lock from them. It clones
+# nothing, checks out nothing, applies no treatment and touches no worktree, so
+# the registered commits are carried through unchanged rather than rebuilt.
 #
 # No model request is made and no probe is run. This only clones, applies the
 # registered X1 treatment, and writes the lock the runner later enforces against.
@@ -25,6 +32,9 @@ LOCK="$REPO/eval/probe_bases.lock.json"
 NINE=(CLAUDE.md MEMORY.md README.md CHANGELOG.md .gitignore
       ".claude/**" "quality_reports/**" "templates/**" "guide/**")
 
+RELOCK=0
+[ "${1:-}" = "--relock" ] && RELOCK=1
+
 SRC_COMMIT="$(git -C "$REPO" rev-parse HEAD)"
 echo "  public source commit: $SRC_COMMIT"
 [ -z "$(git -C "$REPO" status --porcelain | grep -v '^??' || true)" ] \
@@ -34,13 +44,22 @@ echo "  public source commit: $SRC_COMMIT"
 # attempt beneath them -- including preserved VOID evidence -- on a script whose
 # job is only to create. Preparation refuses onto an existing directory instead;
 # allocate a new one explicitly, or move the old one aside yourself.
-if [ -e "$BASE" ]; then
+if [ "$RELOCK" = "1" ]; then
+  for ARM in production x1-baseline x1-treatment; do
+    [ -d "$BASE/$ARM/.git" ] || { echo "  REFUSED: --relock needs an existing base at $BASE/$ARM"; exit 9; }
+    [ -z "$(git -C "$BASE/$ARM" status --porcelain)" ] \
+      || { echo "  REFUSED: $ARM is dirty; --relock will not register an unclean base"; exit 9; }
+    echo "  $ARM -> $(git -C "$BASE/$ARM" rev-parse --short HEAD)  (unchanged)"
+  done
+elif [ -e "$BASE" ]; then
   echo "  REFUSED: $BASE already exists."
   echo "           Preparation never deletes prior bases or results. Either pass"
   echo "           PROBE_BASE=<new empty dir>, or move the existing one aside"
   echo "           yourself once you are sure nothing under it is still needed."
   exit 9
 fi
+
+if [ "$RELOCK" = "0" ]; then
 mkdir -p "$BASE"
 
 for ARM in production x1-baseline x1-treatment; do
@@ -79,6 +98,7 @@ PY
 
   echo "  $ARM -> $(git -C "$WT" rev-parse --short HEAD)  clean=$([ -z "$(git -C "$WT" status --porcelain)" ] && echo yes || echo NO)"
 done
+fi
 
 python3 - "$REPO" "$BASE" "$SRC_COMMIT" > "$LOCK" <<'PY'
 import hashlib, json, pathlib, subprocess, sys
