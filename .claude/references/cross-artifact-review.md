@@ -1,7 +1,7 @@
 ---
 description: Paper ↔ code cross-artifact review — when /review-paper runs, auto-invoke /review-r on referenced scripts and /audit-reproducibility on the pair. Surface cross-artifact findings alongside the paper review.
-globs: ["master_supporting_docs/**/*.tex", "master_supporting_docs/**/*.qmd", "Slides/**/*.tex", "*.tex", "*.qmd"]
-alwaysApply: false
+owner: .claude/skills/review-paper/SKILL.md
+loaded: on demand by /review-paper, only when a cross-artifact signal is detected
 ---
 
 # Cross-Artifact Review Protocol

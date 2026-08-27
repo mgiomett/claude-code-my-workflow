@@ -409,22 +409,28 @@ def check_anchor_resolution() -> list[tuple[str, str, str]]:
 RULE_KEYWORDS: dict[str, list[str]] = {
     # Only entries for rules whose scope actually targets skill files live
     # here. A rule targeting `.tex`/`.qmd`/`.R` content files (e.g.
-    # content-invariants.md, cross-artifact-review.md) is not checkable with
-    # this protocol — those rules apply to content authors, not skill
-    # authors — and a dead entry here misleads future maintainers.
+    # content-invariants.md) is not checkable with this protocol — those rules
+    # apply to content authors, not skill authors — and a dead entry here
+    # misleads future maintainers.
     "post-flight-verification.md": ["claim-verifier", "Post-Flight"],
     "summary-parity.md": [],  # empty = explicitly skipped; applies to edits
     # Add more as new rules ship that include `.claude/skills/*/SKILL.md`
-    # in their paths: or globs: frontmatter.
+    # in their `paths:` frontmatter.
 }
 
 
 def check_rule_skill_parity() -> list[tuple[str, str, str]]:
-    """For each rule with a non-empty keyword list, iterate its scope
-    frontmatter (either `paths:` or `globs:` — both are valid and some
-    rules use `globs:`). For each scope pattern that targets skill files,
-    verify the matching skills reference at least one of the rule's
-    keywords. Dead entries (scope targets non-skill files) yield nothing.
+    """For each rule with a non-empty keyword list, iterate its `paths:`
+    frontmatter. For each scope pattern that targets skill files, verify the
+    matching skills reference at least one of the rule's keywords. Dead entries
+    (scope targets non-skill files) yield nothing.
+
+    `paths:` is the ONLY key Claude Code reads to scope a rule. A previous
+    version of this function also unioned `globs:`, on the belief that "both
+    are valid". They are not: the shipped binary reads `frontmatter.paths` and
+    nothing else, so a `globs:`-only rule loads unconditionally. Accepting
+    `globs:` here made this linter agree with a misconception instead of
+    catching it.
     """
     findings: list[tuple[str, str, str]] = []
     for rule_md in sorted(REPO.glob(".claude/rules/*.md")):
@@ -437,8 +443,8 @@ def check_rule_skill_parity() -> list[tuple[str, str, str]]:
         except (OSError, UnicodeError):
             continue
         fm, _ = parse_frontmatter(rule_text)
-        # Rules in this repo use either `paths:` or `globs:` — accept both.
-        scope = (fm.get("paths") or []) + (fm.get("globs") or [])
+        # `paths:` only — see the docstring. `globs:` is inert in Claude Code.
+        scope = fm.get("paths") or []
         if not isinstance(scope, list):
             continue
         for pattern in scope:

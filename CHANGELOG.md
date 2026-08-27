@@ -54,6 +54,47 @@ If you have forked this template, see the **Upgrading** section at the bottom fo
   cannot render the status line and cannot invoke `/context` — that is a command
   the user types. The skill now says so and points at both.
 
+### Changed — cross-artifact protocol moved to a skill-owned reference (R4a)
+
+- **`.claude/rules/cross-artifact-review.md` → `.claude/references/cross-artifact-review.md`.**
+  It carried `globs:` + `alwaysApply: false` and **no `paths:`**. Claude Code
+  reads only `paths:`, so those keys are inert and the rule was loading in every
+  session — 109 lines of paper↔code protocol on a lecture-slides task. It has
+  exactly one caller.
+- `/review-paper` gains **Step 0**: run the cheap detection greps first
+  (`\input{scripts/…}`, `%% source:`, numeric claim + sibling `scripts/*/`, a
+  table label matching `scripts/*/_outputs/`), and read the reference in full
+  **only when a signal fires**. A theory paper, a comment, or `--no-cross-artifact`
+  never pulls it into context.
+- `alwaysApply: false` also removed from `post-flight-verification.md` and
+  `summary-parity.md`. Both keep their working `paths:`; the key did nothing.
+
+### Fixed — a linter that agreed with the misconception
+
+- `check-skill-integrity.py` unioned `paths:` **and** `globs:` when resolving a
+  rule's scope, documented as "both are valid and some rules use `globs:`". They
+  are not both valid. The scope union is now `paths:` only, so the linter
+  catches an inert-key rule instead of endorsing it.
+
+### Added — rule-scoping checks
+
+- **`scripts/check-rule-scoping.py`** — S1 inert keys fail; S2 a rule with no
+  `paths:` is unconditional and allowed only via `UNCONDITIONAL_BY_DESIGN` with
+  a written rationale; S3 `paths:` must parse to a non-empty list; S4 a
+  degenerate universal scope (`["**"]`) fails because Claude Code loads it
+  unconditionally; S5 a pattern matching no tracked file **warns** rather than
+  fails, since a rule may legitimately anticipate files that do not exist yet.
+  Matching uses `PurePosixPath.full_match`, not `fnmatch` — `fnmatch` treats
+  `**` as `*`, which would have mis-reported nearly every pattern.
+- **`scripts/check-instructions-loaded.py`** — the product-level oracle. The
+  linter models Claude Code's predicate; this reads the harness's own
+  `InstructionsLoaded` events. Filters to `.claude/rules/*.md`, asserts the
+  startup set and the lazy set after reading the real tracked file
+  `scripts/R/03_analyze.R` (which matches 8 rules), and treats an unsettled or
+  empty log as **VOID rather than a pass**.
+- Unconditional rules: 6 → 5. Rules: 32 → 31 across README, guide source, both
+  rendered copies and the landing page.
+
 ### Fixed — the second rendered guide was unchecked
 
 - `check-surface-sync.py` scanned `docs/workflow-guide.html` but not

@@ -5,7 +5,6 @@ paths:
   - ".claude/skills/respond-to-referees/SKILL.md"
   - ".claude/skills/review-paper/SKILL.md"
   - ".claude/skills/interview-me/SKILL.md"
-alwaysApply: false
 ---
 
 # Post-Flight Verification (anti-hallucination)
@@ -109,5 +108,5 @@ Every skill that applies this rule must include a structured Post-Flight block i
 - `.claude/agents/claim-verifier.md` — the forked verifier.
 - `.claude/skills/verify-claims/SKILL.md` — user-facing wrapper for ad-hoc verification of any text.
 - `.claude/rules/content-invariants.md` — Pre-Flight (input side).
-- `.claude/rules/cross-artifact-review.md` — pattern-based; Post-Flight is draft-based.
+- `.claude/references/cross-artifact-review.md` — pattern-based; Post-Flight is draft-based.
 - `.claude/rules/summary-parity.md` — rule against enumerative summaries drifting from their bodies; Post-Flight is the factual equivalent for draft content.

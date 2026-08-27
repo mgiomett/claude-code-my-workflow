@@ -90,4 +90,4 @@ When the user says "just do it" / "handle it" (within an already-invoked skill):
 - [`.claude/rules/plan-first-workflow.md`](plan-first-workflow.md) — when to enter plan mode before invoking a skill.
 - [`.claude/rules/quality-gates.md`](quality-gates.md) — threshold definitions + the pre-commit hook.
 - [`.claude/rules/post-flight-verification.md`](post-flight-verification.md) — the forked-verifier mechanism the hallucination gate reuses.
-- [`.claude/rules/cross-artifact-review.md`](cross-artifact-review.md) — paper ↔ code dependency-graph pattern.
+- [`.claude/references/cross-artifact-review.md`](../references/cross-artifact-review.md) — paper ↔ code dependency-graph pattern.

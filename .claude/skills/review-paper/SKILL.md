@@ -98,6 +98,21 @@ Variance mode runs N independent referees (default N=3, max N=5 for token-cost d
 
 ## Steps (both modes)
 
+0. **Cross-artifact detection (cheap), then a conditional read.** The protocol
+   lives in [`.claude/references/cross-artifact-review.md`](../../references/cross-artifact-review.md).
+   It is a reference, not an auto-loaded rule: it enters context only when this
+   step decides it is needed.
+   - Skip entirely if `$ARGUMENTS` contains `--no-cross-artifact`.
+   - Otherwise run the **detection greps only** — do not read the reference yet:
+     `\input{scripts/...}` / `\input{tables/...}`; a `%% source:` comment; a
+     numeric claim **and** a sibling `scripts/{R,stata,python}/` directory; a
+     table label matching a filename under `scripts/*/_outputs/`.
+   - **Signal found →** read the reference in full and follow it. Do not rely on
+     this SKILL.md's summary of it; the reference is authoritative.
+   - **No signal →** record "no cross-artifact signal detected" in the report and
+     do not read the reference. A theory paper, a comment, or a preprint without
+     code must not pull ~110 lines of paper↔code protocol into context.
+
 1. **Locate and read the manuscript.** First strip flags (`--adversarial`, `--no-cross-artifact`) from `$ARGUMENTS` to get the bare manuscript path. Check:
    - Direct path (bare path from step 1)
    - `master_supporting_docs/supporting_papers/$ARGUMENTS`
@@ -117,7 +132,7 @@ Variance mode runs N independent referees (default N=3, max N=5 for token-cost d
    - `/review-r` on each referenced script (forked subagent, results to `quality_reports/cross_artifact_[paper]/review_r_*.md`)
    - `/audit-reproducibility` on the manuscript + outputs dir (results to `quality_reports/cross_artifact_[paper]/reproducibility.md`)
 
-   Merge critical cross-artifact findings (code bug invalidates paper claim, reproducibility FAIL) into a new "Cross-Artifact Findings" section at the top of the paper review report. See [`.claude/rules/cross-artifact-review.md`](../../rules/cross-artifact-review.md) for the full protocol.
+   Merge critical cross-artifact findings (code bug invalidates paper claim, reproducibility FAIL) into a new "Cross-Artifact Findings" section at the top of the paper review report. See [`.claude/references/cross-artifact-review.md`](../../references/cross-artifact-review.md) for the full protocol — read at Step 0 only when detection fires.
 
 7. **If `--adversarial` is in `$ARGUMENTS`:** invoke the critic-fixer loop defined in the next section. Otherwise stop here.
 
@@ -347,7 +362,7 @@ After the loop ends, write `quality_reports/paper_review_[sanitized_name]_FINAL.
 
 ### Phase 0: Cross-artifact pre-flight (runs BEFORE desk review in --peer mode)
 
-Unless `--no-cross-artifact` is set, auto-invoke `/audit-reproducibility` on the manuscript + its outputs directory *first*. Any reproducibility FAIL becomes desk-reject-worthy evidence the editor can cite. See `.claude/rules/cross-artifact-review.md`.
+Unless `--no-cross-artifact` is set, auto-invoke `/audit-reproducibility` on the manuscript + its outputs directory *first*. Any reproducibility FAIL becomes desk-reject-worthy evidence the editor can cite. See `.claude/references/cross-artifact-review.md` (read at Step 0 only when detection fires).
 
 Reports: `quality_reports/cross_artifact_[paper]/reproducibility.md`.
 

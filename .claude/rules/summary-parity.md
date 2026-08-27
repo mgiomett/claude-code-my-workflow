@@ -6,7 +6,6 @@ paths:
   - ".claude/skills/*/SKILL.md"
   - ".claude/rules/*.md"
   - ".claude/agents/*.md"
-alwaysApply: false
 ---
 
 # Summary–Body Parity (anti–whack-a-mole)
