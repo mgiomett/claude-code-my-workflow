@@ -30,7 +30,17 @@ echo "  public source commit: $SRC_COMMIT"
 [ -z "$(git -C "$REPO" status --porcelain | grep -v '^??' || true)" ] \
   || { echo "  REFUSED: the public repo has uncommitted tracked changes"; exit 9; }
 
-rm -rf "$BASE"
+# NEVER `rm -rf "$BASE"`. That deleted prior probe bases AND every results/
+# attempt beneath them -- including preserved VOID evidence -- on a script whose
+# job is only to create. Preparation refuses onto an existing directory instead;
+# allocate a new one explicitly, or move the old one aside yourself.
+if [ -e "$BASE" ]; then
+  echo "  REFUSED: $BASE already exists."
+  echo "           Preparation never deletes prior bases or results. Either pass"
+  echo "           PROBE_BASE=<new empty dir>, or move the existing one aside"
+  echo "           yourself once you are sure nothing under it is still needed."
+  exit 9
+fi
 mkdir -p "$BASE"
 
 for ARM in production x1-baseline x1-treatment; do
@@ -93,6 +103,9 @@ lock = {
   "settings_sha256": sha(repo / "eval" / "settings.eval.json"),
   "profiles": {a: sha(repo / "eval" / "profiles" / probe_gate.PROFILES[a]) for a in arms},
   "verifier_identity": probe_gate.verifier_identity(),
+  # every component that executes during a probe and can change its verdict
+  "runtime_identity": probe_gate.runtime_identity(),
+  "settings_canonical_sha256": sha(repo / "eval" / "settings.eval.json"),
   "claude_version": pin["claude_version_number"],
   "claude_sha256": pin["sha256"],
 }

@@ -50,6 +50,30 @@ LOCK = pathlib.Path(os.environ.get("PROBE_LOCK",
 PIN = REPO / "eval" / "execution_pin.json"
 SETTINGS = REPO / "eval" / "settings.eval.json"
 VERIFIER = REPO / "scripts" / "check-instructions-loaded.py"
+
+# Every module that actually EXECUTES during a live probe, hashed and compared.
+# The earlier lock pinned only the verifier and its imports; but the runner, the
+# contract parser, the settlement poller and the gate itself all decide the
+# verdict, and treatment validation shells out to check-rule-scoping.py, which
+# imports rule_frontmatter.py. An unpinned module that can change the verdict is
+# not pinned at all.
+RUNTIME_MODULES = [
+    REPO / "eval" / "run_integration_probe_v2.sh",
+    REPO / "eval" / "probe_contract.py",
+    REPO / "eval" / "probe_gate.py",
+    REPO / "eval" / "probe_settle.py",
+    REPO / "scripts" / "check-instructions-loaded.py",
+    REPO / "scripts" / "eval_profile.py",
+    REPO / "scripts" / "check-rule-scoping.py",
+    REPO / "scripts" / "rule_frontmatter.py",
+]
+
+
+def runtime_identity() -> dict[str, str]:
+    """sha256 of every component that runs during a probe and can change its
+    verdict. Missing files are recorded as None so absence is a mismatch, not a
+    silently skipped check."""
+    return {p.name: (sha(p) if p.exists() else None) for p in RUNTIME_MODULES}
 PROFILES = {"production": "production.json",
             "x1-baseline": "x1-baseline.json",
             "x1-treatment": "x1-treatment.json"}
@@ -118,6 +142,8 @@ def identity(arm: str, wt: pathlib.Path) -> dict:
         "profile_path": f"eval/profiles/{PROFILES[arm]}",
         "profile_sha256": sha(prof) if prof.exists() else None,
         "verifier_identity": verifier_identity(),
+        "runtime_identity": runtime_identity(),
+        "settings_canonical_sha256": sha(SETTINGS) if SETTINGS.exists() else None,
         "claude_version": pin.get("claude_version_number"),
         "claude_sha256": pin.get("sha256"),
     }
@@ -177,6 +203,24 @@ def check_inputs(arm: str, wt: pathlib.Path) -> tuple[list[str], dict]:
         elif want_ver[name] != got_ver[name]:
             reasons.append(f"VERIFIER_SHA: {name} registered {want_ver[name][:16]}..., "
                            f"found {got_ver[name][:16]}...")
+
+    # --- every live runtime component -----------------------------------------
+    want_rt = lock.get("runtime_identity") or {}
+    got_rt = obs["runtime_identity"]
+    for name in sorted(set(want_rt) | set(got_rt)):
+        if got_rt.get(name) is None:
+            reasons.append(f"RUNTIME_MISSING: {name} is registered but absent on disk")
+        elif name not in want_rt:
+            reasons.append(f"RUNTIME_UNREGISTERED: {name} executes during a probe "
+                           f"but is not pinned in the lock")
+        elif want_rt[name] != got_rt[name]:
+            reasons.append(f"RUNTIME_SHA: {name} registered {want_rt[name][:16]}..., "
+                           f"found {str(got_rt[name])[:16]}...")
+
+    want_canon = lock.get("settings_canonical_sha256")
+    if want_canon and obs["settings_canonical_sha256"] != want_canon:
+        reasons.append("SETTINGS_CANON_SHA: eval/settings.eval.json itself changed "
+                       "since the lock was written")
 
     # --- execution pin --------------------------------------------------------
     if lock.get("claude_version") and obs["claude_version"] != lock["claude_version"]:
@@ -249,7 +293,8 @@ def main() -> int:
         str(results.parent / "production") if (results.parent / "production").exists()
         else wt))
     fields = ["worktree_commit", "settings_sha256", "profile_sha256",
-              "verifier_identity", "claude_version", "claude_sha256"]
+              "verifier_identity", "runtime_identity", "settings_canonical_sha256",
+              "claude_version", "claude_sha256"]
     for rp in reversed(receipts):                 # newest attempt first
         try:
             rec = json.loads(rp.read_text())

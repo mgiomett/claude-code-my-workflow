@@ -29,8 +29,14 @@ THE CONTRACT
     4. a final `result` event exists, `subtype == "success"`, `is_error` false;
     5. the final response text is exactly `PROBE COMPLETE`;
     6. every model named anywhere in the transcript is exactly `claude-opus-5`;
-    7. `num_turns` <= the registered turn cap;
-    8. `total_cost_usd` <= the registered budget, and no budget-stop indicator;
+    7. the number of DISTINCT request ids across `type == "assistant"` events is
+       observable and <= the registered turn cap. v4 §4.6 registers the turn cap
+       as "count distinct `requestId` across `type == "assistant"` events",
+       because `--max-turns` does not exist in the pinned CLI. `result.num_turns`
+       is a different number computed by the product; it is recorded as a
+       diagnostic but is NOT the registered oracle;
+    8. `total_cost_usd` exists and is a finite real number (not a bool, not a
+       string, not null, not NaN or infinity) and is <= the registered budget;
     9. no authentication-failure indicator.
 
     Every failure is reported as a machine-readable reason code, so the void
@@ -102,6 +108,36 @@ def _final_text(events: list[dict]) -> str | None:
     return None
 
 
+def _request_ids(events: list[dict]) -> tuple[set[str], int]:
+    """-> (distinct ids, assistant events lacking any id).
+
+    v4 §4.6's metric. Both spellings are collected because the transcript is not
+    guaranteed to use one: an assistant event carrying neither cannot be counted,
+    and a metric that cannot be computed is not a metric that passed.
+    """
+    ids: set[str] = set()
+    missing = 0
+    for e in events:
+        if e.get("type") != "assistant":
+            continue
+        msg = e.get("message") or {}
+        rid = next((v for v in (e.get("request_id"), e.get("requestId"),
+                                msg.get("request_id"), msg.get("requestId"))
+                    if isinstance(v, str) and v.strip()), None)
+        if rid is None:
+            missing += 1
+        else:
+            ids.add(rid)
+    return ids, missing
+
+
+def _finite_number(v) -> bool:
+    """A bool is an int in Python; a cost of `True` must not pass as 1.0."""
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return False
+    return v == v and v not in (float("inf"), float("-inf"))
+
+
 def _models(events: list[dict]) -> set[str]:
     seen = set()
     for e in events:
@@ -153,17 +189,37 @@ def check(stream: pathlib.Path, child_exit: int | None,
             reasons.append(f"RESULT_NOT_SUCCESS: subtype={result.get('subtype')!r}")
         if result.get("is_error"):
             reasons.append("RESULT_IS_ERROR: the final result is flagged as an error")
-        # --- 7. turn cap ---
-        turns = result.get("num_turns")
-        if isinstance(turns, int) and turns > TURN_CAP:
-            reasons.append(f"TURN_CAP_EXCEEDED: {turns} > {TURN_CAP}")
-        # --- 8. budget ---
+        # --- 8. budget: fail closed on a missing or non-numeric cost ---------
         cost = result.get("total_cost_usd")
-        if isinstance(cost, (int, float)) and cost > BUDGET_USD:
+        if "total_cost_usd" not in result:
+            reasons.append("COST_MISSING: the result carries no total_cost_usd, so "
+                           "the registered budget condition cannot be evaluated")
+        elif not _finite_number(cost):
+            reasons.append(f"COST_NOT_A_NUMBER: total_cost_usd is "
+                           f"{type(cost).__name__} ({cost!r}); a finite real number "
+                           f"is required")
+        elif cost > BUDGET_USD:
             reasons.append(f"BUDGET_EXCEEDED: ${cost:.4f} > ${BUDGET_USD:.2f}")
         if result.get("subtype") not in (None, "success") and BUDGET_STOP.search(
                 str(result.get("subtype")) + str(result.get("result"))):
             reasons.append("BUDGET_STOP: the run was terminated by the budget ceiling")
+
+    # --- 7. the REGISTERED turn cap: distinct request ids -----------------------
+    ids, missing_ids = _request_ids(events)
+    facts["distinct_request_ids"] = len(ids)
+    facts["assistant_events_without_request_id"] = missing_ids
+    assistant_events = sum(1 for e in events if e.get("type") == "assistant")
+    facts["assistant_events"] = assistant_events
+    if assistant_events == 0:
+        reasons.append("TURNS_UNOBSERVABLE: the transcript has no assistant events, "
+                       "so the registered turn metric cannot be computed")
+    elif missing_ids:
+        reasons.append(f"TURNS_UNOBSERVABLE: {missing_ids} assistant event(s) carry "
+                       f"neither `request_id` nor `requestId`, so the registered "
+                       f"turn cap (distinct request ids, v4 4.6) cannot be computed")
+    elif len(ids) > TURN_CAP:
+        reasons.append(f"TURN_CAP_EXCEEDED: {len(ids)} distinct request ids > "
+                       f"{TURN_CAP}")
 
     # --- 2 & 3. exactly two Reads, exact paths, exact order ------------------
     calls = _tool_calls(events)
@@ -191,8 +247,11 @@ def check(stream: pathlib.Path, child_exit: int | None,
     facts["final_text"] = text
     if text is None:
         reasons.append("FINAL_TEXT_MISSING: no final response text")
-    elif text.strip() != EXPECTED_FINAL_TEXT:
-        reasons.append(f"FINAL_TEXT: expected {EXPECTED_FINAL_TEXT!r}, "
+    elif text != EXPECTED_FINAL_TEXT:
+        # deliberately NOT text.strip(): the contract says the response is
+        # exactly "PROBE COMPLETE". Trimming would accept a reply that wrapped
+        # the token in other prose or whitespace, which is a different behaviour.
+        reasons.append(f"FINAL_TEXT: expected exactly {EXPECTED_FINAL_TEXT!r}, "
                        f"observed {str(text)[:80]!r}")
 
     # --- 6. model identity ----------------------------------------------------
@@ -229,8 +288,9 @@ def main() -> int:
                           "facts": facts}, indent=2, default=str))
     else:
         print("probe-contract")
-        for k in ("child_exit", "watchdog_fired", "events", "num_turns",
-                  "total_cost_usd", "models", "reads", "final_text"):
+        for k in ("child_exit", "watchdog_fired", "events", "assistant_events",
+                  "distinct_request_ids", "num_turns", "total_cost_usd",
+                  "models", "reads", "final_text"):
             if k in facts:
                 print(f"  {k:16s}: {facts[k]}")
         for r in reasons:

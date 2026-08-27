@@ -61,6 +61,38 @@ set -u
 set -o pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+# ---- override lockout --------------------------------------------------------
+# Every PROBE_* variable exists so the synthetic suite can drive a guard path
+# with a stub. In a LIVE run each one is an escape hatch: PROBE_PIN forges the
+# executable identity, PROBE_LOCK forges the immutable inputs, PROBE_BASE and
+# PROBE_RESULTS redirect the evidence, and the three timing variables can shrink
+# a watchdog or a settlement window to nothing. A live probe therefore REFUSES if
+# any of them is set. The test suite opts in explicitly, and the future
+# production command needs no override at all.
+PROBE_OVERRIDES="PROBE_PIN PROBE_LOCK PROBE_BASE PROBE_RESULTS PROBE_WALLCLOCK PROBE_SETTLE PROBE_SETTLE_CEILING"
+TEST_MODE_TOKEN="synthetic-suite-only-not-a-live-run"
+if [ "${PROBE_TEST_MODE:-}" = "$TEST_MODE_TOKEN" ]; then
+  PROBE_IS_TEST=1
+else
+  PROBE_IS_TEST=0
+  if [ -n "${PROBE_TEST_MODE:-}" ]; then
+    echo "  REFUSED: PROBE_TEST_MODE is set but does not carry the test-only token." >&2
+    exit 9
+  fi
+  _set=""
+  for v in $PROBE_OVERRIDES; do
+    eval "val=\${$v:+set}"
+    [ "${val:-}" = "set" ] && _set="$_set $v"
+  done
+  if [ -n "$_set" ]; then
+    echo "  REFUSED: test override(s) present in a live run:$_set" >&2
+    echo "           A live probe must run on the registered pin, lock, base and" >&2
+    echo "           timings. Unset them, or use the synthetic suite." >&2
+    exit 9
+  fi
+fi
+
 PIN="${PROBE_PIN:-$REPO/eval/execution_pin.json}"
 BASE="${PROBE_BASE:-/tmp/eval-probes-2026-08-27}"
 RESULTS="${PROBE_RESULTS:-$BASE/results}"
@@ -90,8 +122,28 @@ esac
              \`claude setup-token\` and export it in the shell you launch this
              from. This runner looks nowhere else and never sees its value."
 
+# ---- attempt allocation, BEFORE anything that can be Void -------------------
+# The attempt directory used to be created after the pin and input checks, so a
+# Void from executable drift or immutable-input drift left no record at all --
+# the very Voids most worth preserving. It is allocated first now, so every Void
+# is written down. Token absence, a bad argument and an unprepared worktree stay
+# REFUSED and deliberately create no attempt: nothing was attempted.
+alloc_attempt() {
+  mkdir -p "$RESULTS/$ARM"
+  N=1
+  while [ -e "$RESULTS/$ARM/attempt-$(printf '%03d' $N)" ]; do N=$((N+1)); done
+  OUT="$RESULTS/$ARM/attempt-$(printf '%03d' $N)"
+  mkdir -p "$OUT"                      # a prior attempt is evidence; never removed
+  RUN="probe-${ARM}-$(printf '%03d' $N)"
+  say "attempt $OUT"
+}
+
 # ---- 2. execution identity, BEFORE ------------------------------------------
-[ -f "$PIN" ] || die_void "no execution pin at $PIN"
+WT="$BASE/$ARM"
+[ -d "$WT/.git" ] || die_refused "no probe worktree at $WT (run eval/prepare_probe_bases.sh)"
+
+alloc_attempt
+[ -f "$PIN" ] || die_void "PIN_ABSENT: no execution pin at $PIN"
 pin_field() { python3 -c "import json,sys;print(json.load(open(sys.argv[1]))[sys.argv[2]])" "$PIN" "$1"; }
 WANT_VER="$(pin_field claude_version_number)"
 WANT_SHA="$(pin_field sha256)"
@@ -109,9 +161,6 @@ read -r VER_B SHA_B EXE_B <<<"$BEFORE"
 [ "$VER_B" = "$WANT_VER" ] || die_void "PIN_VERSION_BEFORE: pinned $WANT_VER, found $VER_B"
 [ "$SHA_B" = "$WANT_SHA" ] || die_void "PIN_SHA_BEFORE: executable sha256 differs from the pin"
 
-WT="$BASE/$ARM"
-[ -d "$WT/.git" ] || die_refused "no probe worktree at $WT (run eval/prepare_probe_bases.sh)"
-
 # ---- 3. downstream gate: a receipt, not a filename ---------------------------
 if [ "$ARM" != "production" ]; then
   python3 "$REPO/eval/probe_gate.py" check-receipt --arm "$ARM" \
@@ -128,15 +177,6 @@ case "$ARM" in
   x1-baseline)  PROFILE="$REPO/eval/profiles/x1-baseline.json" ;;
   x1-treatment) PROFILE="$REPO/eval/profiles/x1-treatment.json" ;;
 esac
-
-# ---- 5. a fresh attempt directory; nothing is ever overwritten ---------------
-mkdir -p "$RESULTS/$ARM"
-N=1
-while [ -e "$RESULTS/$ARM/attempt-$(printf '%03d' $N)" ]; do N=$((N+1)); done
-OUT="$RESULTS/$ARM/attempt-$(printf '%03d' $N)"
-mkdir -p "$OUT"
-RUN="probe-${ARM}-$(printf '%03d' $N)"
-say "attempt $OUT"
 
 # ---- 6. isolation ------------------------------------------------------------
 export HOME="$(mktemp -d)"
@@ -233,6 +273,24 @@ open('$OUT/VOID-REASONS.txt','a').write('\n'.join(d['reasons'])+'\n')" 2>/dev/nu
   echo VOID > "$OUT/VERDICT.txt"
   say "VOID: the execution contract does not hold -- the probe is uninterpretable, not failing"
   exit $VOID
+fi
+
+# ---- 10b. REVALIDATE immutable inputs after the run -------------------------
+# Everything checked before the probe could have changed during it: a profile
+# edited, settings rewritten, a runtime module patched, the worktree moved, the
+# treatment undone. Checking only up front would let a mid-run mutation reach a
+# PASS and a receipt. Revalidation runs after the subprocess, the executable
+# identity re-check, settlement and the execution contract -- and BEFORE any
+# scoring or receipt.
+python3 "$REPO/eval/probe_gate.py" check-inputs --arm "$ARM" --worktree "$WT" --json \
+  > "$OUT/immutable-inputs-after.json" 2>&1
+POST_RC=$?
+if [ $POST_RC -ne 0 ]; then
+  python3 -c "
+import json
+d=json.load(open('$OUT/immutable-inputs-after.json'))
+open('$OUT/VOID-REASONS.txt','a').write('\n'.join('POST_RUN_'+r for r in d['reasons'])+'\n')" 2>/dev/null || true
+  die_void "IMMUTABLE_INPUTS_AFTER: a registered input changed DURING the probe"
 fi
 
 # ---- 11. only now, score the rule-loading events ----------------------------

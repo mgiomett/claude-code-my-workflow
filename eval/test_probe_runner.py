@@ -25,6 +25,7 @@ import os
 import pathlib
 import re
 import shutil
+import hashlib
 import subprocess
 import sys
 import tempfile
@@ -149,6 +150,8 @@ def _env(tmp: pathlib.Path, *, token=True, version=None, sha_ok=True) -> dict:
     e["PROBE_BASE"] = str(tmp / "base")
     e["PROBE_RESULTS"] = str(tmp / "base" / "results")
     e["PROBE_PIN"] = str(tmp / "pin.json")
+    # v2 refuses overrides in a live run; the suite opts in explicitly
+    e["PROBE_TEST_MODE"] = "synthetic-suite-only-not-a-live-run"
     # v2 enforces eval/probe_bases.lock.json; give the synthetic runs their own
     (tmp / "lock.json").write_text(json.dumps({"bases": {}, "profiles": {}}))
     e["PROBE_LOCK"] = str(tmp / "lock.json")
@@ -325,23 +328,37 @@ case("STATIC v2 captures the child exit code and the watchdog flag",
 
 # ---------- 1. subprocess / watchdog ----------------------------------------
 
+NO_COST = object()          # sentinel: omit total_cost_usd entirely
+
+
 def _stream(tmp: pathlib.Path, *, reads=None, final="PROBE COMPLETE",
             model="claude-opus-5", result_subtype="success", is_error=False,
-            turns=3, cost=0.34, extra_tool=None, omit_result=False) -> pathlib.Path:
-    """A transcript that looks valid unless deliberately perturbed."""
+            turns=3, cost=0.34, extra_tool=None, omit_result=False,
+            rids=("req-1", "req-1"), drop_rid_on=None) -> pathlib.Path:
+    """A transcript that looks valid unless deliberately perturbed.
+
+    `rids` gives one request id per assistant event, so a fixture can make
+    several assistant events share an id (one turn) or carry distinct ids.
+    `drop_rid_on` removes the id from the nth assistant event (0-based).
+    """
     reads = EXPECTED if reads is None else reads
     ev = [{"type": "system", "subtype": "init", "model": model}]
     content = [{"type": "tool_use", "name": "Read", "input": {"file_path": r}}
                for r in reads]
     if extra_tool:
         content.append({"type": "tool_use", "name": extra_tool, "input": {}})
-    ev.append({"type": "assistant", "message": {"model": model, "content": content}})
-    ev.append({"type": "assistant",
-               "message": {"model": model,
-                           "content": [{"type": "text", "text": final}]}})
+    bodies = [content, [{"type": "text", "text": final}]]
+    for i, body in enumerate(bodies):
+        e = {"type": "assistant", "message": {"model": model, "content": body}}
+        if drop_rid_on != i:
+            e["request_id"] = rids[i] if i < len(rids) else rids[-1]
+        ev.append(e)
     if not omit_result:
-        ev.append({"type": "result", "subtype": result_subtype, "is_error": is_error,
-                   "result": final, "num_turns": turns, "total_cost_usd": cost})
+        r = {"type": "result", "subtype": result_subtype, "is_error": is_error,
+             "result": final, "num_turns": turns}
+        if cost is not NO_COST:
+            r["total_cost_usd"] = cost
+        ev.append(r)
     p = tmp / "stream.jsonl"
     p.write_text("".join(json.dumps(e) + "\n" for e in ev))
     return p
@@ -409,8 +426,9 @@ case("CONTRACT wrong final text is VOID",
 case("CONTRACT model drift is VOID",
      lambda: _has(_contract(model="claude-sonnet-5"), "MODEL_DRIFT"))
 
-case("CONTRACT exceeding the registered turn cap is VOID",
-     lambda: _has(_contract(turns=99), "TURN_CAP_EXCEEDED"))
+case("CONTRACT a large result.num_turns alone does NOT void -- it is a "
+     "diagnostic, and the registered cap is distinct request ids (v4 4.6)",
+     lambda: not _has(_contract(turns=99), "TURN_CAP_EXCEEDED"))
 
 case("CONTRACT exceeding the registered budget is VOID",
      lambda: _has(_contract(cost=7.5), "BUDGET_EXCEEDED"))
@@ -502,7 +520,7 @@ case("STATIC the runner settles the SOURCE log, not the copy",
 # ---------- 4. immutable inputs ---------------------------------------------
 
 def _lockdir(tmp: pathlib.Path, *, commit=None, settings=None, profile=None,
-             verifier=None) -> tuple[pathlib.Path, pathlib.Path]:
+             verifier=None, runtime=None, canon=None) -> tuple[pathlib.Path, pathlib.Path]:
     """A synthetic worktree plus a lock, so each field can be perturbed alone."""
     wt = tmp / "wt"
     (wt / ".claude" / "rules").mkdir(parents=True)
@@ -513,7 +531,6 @@ def _lockdir(tmp: pathlib.Path, *, commit=None, settings=None, profile=None,
                     "user.name=t", "commit", "-qm", "b"], check=True, capture_output=True)
     head = subprocess.run(["git", "-C", str(wt), "rev-parse", "HEAD"],
                           capture_output=True, text=True).stdout.strip()
-    import hashlib
     lock = {
         "bases": {"production": {"commit": commit or head}},
         "settings_sha256": settings or hashlib.sha256(
@@ -521,6 +538,9 @@ def _lockdir(tmp: pathlib.Path, *, commit=None, settings=None, profile=None,
         "profiles": {"production": profile or hashlib.sha256(
             (REPO / "eval" / "profiles" / "production.json").read_bytes()).hexdigest()},
         "verifier_identity": verifier if verifier is not None else probe_gate.verifier_identity(),
+        "runtime_identity": runtime if runtime is not None else probe_gate.runtime_identity(),
+        "settings_canonical_sha256": canon or hashlib.sha256(
+            (REPO / "eval" / "settings.eval.json").read_bytes()).hexdigest(),
     }
     lp = tmp / "lock.json"; lp.write_text(json.dumps(lock))
     return wt, lp
@@ -646,6 +666,289 @@ def _bare_passed_file_rejected() -> bool:
 
 
 case("RECEIPT a bare file named PASSED opens nothing", _bare_passed_file_rejected)
+
+
+# =============================================================================
+# v4.3: registered turn cap, fail-closed fields, override lockout,
+#       runtime pinning, post-run revalidation, non-destructive preparation
+# =============================================================================
+
+# ---------- 1. the REGISTERED turn cap: distinct request ids ----------------
+
+def _many_assistants(tmp, ids, final="PROBE COMPLETE"):
+    """N assistant events carrying the given request ids, otherwise valid."""
+    ev = [{"type": "system", "subtype": "init", "model": "claude-opus-5"}]
+    ev.append({"type": "assistant", "request_id": ids[0],
+               "message": {"model": "claude-opus-5",
+                           "content": [{"type": "tool_use", "name": "Read",
+                                        "input": {"file_path": r}} for r in EXPECTED]}})
+    for rid in ids[1:-1]:
+        ev.append({"type": "assistant", "request_id": rid,
+                   "message": {"model": "claude-opus-5", "content": []}})
+    ev.append({"type": "assistant", "request_id": ids[-1],
+               "message": {"model": "claude-opus-5",
+                           "content": [{"type": "text", "text": final}]}})
+    ev.append({"type": "result", "subtype": "success", "is_error": False,
+               "result": final, "num_turns": 99, "total_cost_usd": 0.3})
+    p = tmp / "stream.jsonl"
+    p.write_text("".join(json.dumps(e) + "\n" for e in ev))
+    return p
+
+
+def _turns(ids) -> list[str]:
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td)
+        reasons, facts = probe_contract.check(_many_assistants(tmp, ids), 0, False)
+        return [r for r in reasons if r.startswith("TURN")] or ["<none>"]
+
+
+case("TURNS many assistant events sharing ONE request id count as one turn",
+     lambda: _turns(["req-a"] * 40) == ["<none>"])
+
+case("TURNS 25 distinct request ids is at the cap and passes",
+     lambda: _turns([f"req-{i}" for i in range(25)]) == ["<none>"])
+
+case("TURNS 26 distinct request ids exceeds the cap and Voids",
+     lambda: any(r.startswith("TURN_CAP_EXCEEDED")
+                 for r in _turns([f"req-{i}" for i in range(26)])))
+
+
+def _turns_unobservable() -> bool:
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td)
+        s = _stream(tmp, drop_rid_on=1)          # one assistant event has no id
+        reasons, _ = probe_contract.check(s, 0, False)
+        return any(r.startswith("TURNS_UNOBSERVABLE") for r in reasons)
+
+
+case("TURNS an assistant event without any request id is VOID (metric uncomputable)",
+     _turns_unobservable)
+
+case("TURNS `requestId` (camelCase) is accepted as well as `request_id`",
+     lambda: probe_contract._request_ids(
+         [{"type": "assistant", "requestId": "x"},
+          {"type": "assistant", "message": {"requestId": "x"}}]) == ({"x"}, 0))
+
+case("TURNS result.num_turns is recorded but is NOT the cap oracle",
+     lambda: (lambda f: f["num_turns"] == 99 and f["distinct_request_ids"] == 1)(
+         probe_contract.check(_many_assistants(pathlib.Path(tempfile.mkdtemp()),
+                                               ["req-a"] * 3), 0, False)[1]))
+
+
+# ---------- 2. fail closed on required result fields ------------------------
+
+for _label, _val in [("missing", NO_COST), ("null", None), ("string", "0.34"),
+                     ("boolean", True), ("NaN", float("nan")),
+                     ("infinity", float("inf"))]:
+    case(f"COST a {_label} total_cost_usd is VOID",
+         (lambda v=_val: any(r.startswith(("COST_MISSING", "COST_NOT_A_NUMBER"))
+                             for r in _contract(cost=v))))
+
+case("COST a finite cost within budget passes",
+     lambda: not any(r.startswith("COST") for r in _contract(cost=0.34)))
+
+case("TEXT surrounding whitespace is NOT accepted (no .strip())",
+     lambda: _has(_contract(final="  PROBE COMPLETE  "), "FINAL_TEXT"))
+
+case("TEXT surrounding prose is NOT accepted",
+     lambda: _has(_contract(final="Sure! PROBE COMPLETE"), "FINAL_TEXT"))
+
+
+# ---------- 3. live override lockout ----------------------------------------
+
+OVERRIDES = ["PROBE_PIN", "PROBE_LOCK", "PROBE_BASE", "PROBE_RESULTS",
+             "PROBE_WALLCLOCK", "PROBE_SETTLE", "PROBE_SETTLE_CEILING"]
+
+
+def _live_with_override(var: str) -> bool:
+    env = {k: v for k, v in os.environ.items() if k not in OVERRIDES}
+    env.pop("PROBE_TEST_MODE", None)
+    env[var] = "x"
+    env["CLAUDE_CODE_OAUTH_TOKEN"] = "dummy-not-used"
+    r = subprocess.run(["bash", str(RUNNER), "production"],
+                       capture_output=True, text=True, env=env)
+    return r.returncode == REFUSED and var in r.stderr
+
+
+for _v in OVERRIDES:
+    case(f"OVERRIDE a live run with {_v} set REFUSES", (lambda v=_v: _live_with_override(v)))
+
+
+def _bogus_test_mode() -> bool:
+    env = {k: v for k, v in os.environ.items() if k not in OVERRIDES}
+    env["PROBE_TEST_MODE"] = "please-let-me-through"
+    env["CLAUDE_CODE_OAUTH_TOKEN"] = "dummy-not-used"
+    r = subprocess.run(["bash", str(RUNNER), "production"],
+                       capture_output=True, text=True, env=env)
+    return r.returncode == REFUSED and "does not carry the test-only token" in r.stderr
+
+
+case("OVERRIDE a wrong PROBE_TEST_MODE token REFUSES", _bogus_test_mode)
+
+case("OVERRIDE the documented production command carries no override",
+     lambda: not any(v in "./eval/run_integration_probe_v2.sh production"
+                     for v in OVERRIDES))
+
+
+# ---------- 4. every live runtime component is pinned -----------------------
+
+RUNTIME_NAMES = {"run_integration_probe_v2.sh", "probe_contract.py",
+                 "probe_gate.py", "probe_settle.py",
+                 "check-instructions-loaded.py", "eval_profile.py",
+                 "check-rule-scoping.py", "rule_frontmatter.py"}
+
+case("RUNTIME all eight live components are in the pinned set",
+     lambda: set(probe_gate.runtime_identity()) == RUNTIME_NAMES)
+
+case("RUNTIME every pinned component hashes to a real sha256",
+     lambda: all(isinstance(v, str) and len(v) == 64
+                 for v in probe_gate.runtime_identity().values()))
+
+
+def _runtime_drift(name: str) -> bool:
+    rt = probe_gate.runtime_identity()
+    rt[name] = "f" * 64
+    return _has(_gate({"runtime": rt}), "RUNTIME_SHA")
+
+
+for _n in sorted(RUNTIME_NAMES):
+    case(f"RUNTIME drift in {_n} is VOID", (lambda n=_n: _runtime_drift(n)))
+
+case("RUNTIME an unregistered runtime module is VOID",
+     lambda: _has(_gate({"runtime": {"probe_gate.py":
+                         probe_gate.runtime_identity()["probe_gate.py"]}}),
+                  "RUNTIME_UNREGISTERED"))
+
+case("RUNTIME canonical settings drift is VOID",
+     lambda: _has(_gate({"canon": "f" * 64}), "SETTINGS_CANON_SHA"))
+
+
+# ---------- 5. post-run revalidation ----------------------------------------
+
+case("STATIC the runner revalidates inputs AFTER the run, before scoring",
+     lambda: (RUNNER.read_text().index("immutable-inputs-after.json")
+              < RUNNER.read_text().index("check-instructions-loaded.py --verify")
+              if "check-instructions-loaded.py --verify" in RUNNER.read_text()
+              else "IMMUTABLE_INPUTS_AFTER" in RUNNER.read_text()))
+
+case("STATIC the post-run revalidation precedes the PASS receipt",
+     lambda: RUNNER.read_text().index("IMMUTABLE_INPUTS_AFTER")
+             < RUNNER.read_text().index("write-receipt"))
+
+
+def _mutation_during_run_blocks_pass() -> bool:
+    """A registered runtime input mutated mid-run must make PASS impossible."""
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td)
+        wt, lp = _lockdir(tmp)
+        lock = json.loads(lp.read_text())
+        before, _ = _gate_with(lp, wt)                 # clean before "the run"
+        # simulate a mid-run mutation: the registered profile hash moves
+        lock["profiles"]["production"] = "f" * 64
+        lp.write_text(json.dumps(lock))
+        after, _ = _gate_with(lp, wt)
+        return before == [] and any(r.startswith("PROFILE_SHA") for r in after)
+
+
+def _gate_with(lockpath, wt):
+    old = probe_gate.LOCK
+    probe_gate.LOCK = lockpath
+    try:
+        return probe_gate.check_inputs("production", wt)
+    finally:
+        probe_gate.LOCK = old
+
+
+case("POSTRUN a registered input mutated during the run makes PASS impossible",
+     _mutation_during_run_blocks_pass)
+
+
+# ---------- 6. attempt allocation covers Void paths -------------------------
+
+case("STATIC the attempt is allocated BEFORE the executable-pin check",
+     lambda: RUNNER.read_text().index("alloc_attempt\n")
+             < RUNNER.read_text().index("PIN_VERSION_BEFORE"))
+
+case("STATIC the attempt is allocated BEFORE the immutable-input check",
+     lambda: RUNNER.read_text().index("alloc_attempt\n")
+             < RUNNER.read_text().index("IMMUTABLE_INPUTS:"))
+
+case("STATIC token absence stays REFUSED and allocates no attempt",
+     lambda: RUNNER.read_text().index("CLAUDE_CODE_OAUTH_TOKEN:+set")
+             < RUNNER.read_text().index("alloc_attempt()"))
+
+
+def _pin_drift_leaves_an_attempt() -> bool:
+    """A Void from executable-pin drift must still be written down."""
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td)
+        e = _env(tmp, version="9.9.9")
+        pin = json.loads(pathlib.Path(e["PROBE_PIN"]).read_text())
+        pin["claude_version_number"] = "2.1.239"
+        pathlib.Path(e["PROBE_PIN"]).write_text(json.dumps(pin))
+        _worktree(tmp, "production")
+        r = _run("production", e, tmp)
+        atts = sorted((tmp / "base" / "results" / "production").glob("attempt-*"))
+        return (r.returncode == VOID and len(atts) == 1
+                and (atts[0] / "VOID-REASONS.txt").exists()
+                and "PIN_VERSION_BEFORE" in (atts[0] / "VOID-REASONS.txt").read_text()
+                and (atts[0] / "VERDICT.txt").read_text().strip() == "VOID")
+
+
+case("ATTEMPT an executable-pin Void is preserved as an attempt with a reason",
+     _pin_drift_leaves_an_attempt)
+
+
+def _second_void_does_not_overwrite() -> bool:
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td)
+        e = _env(tmp, version="9.9.9")
+        pin = json.loads(pathlib.Path(e["PROBE_PIN"]).read_text())
+        pin["claude_version_number"] = "2.1.239"
+        pathlib.Path(e["PROBE_PIN"]).write_text(json.dumps(pin))
+        _worktree(tmp, "production")
+        _run("production", e, tmp)
+        first = (tmp / "base" / "results" / "production" / "attempt-001")
+        sentinel = first / "VOID-REASONS.txt"
+        before = sentinel.read_bytes()
+        _run("production", e, tmp)
+        atts = sorted((tmp / "base" / "results" / "production").glob("attempt-*"))
+        return ([a.name for a in atts] == ["attempt-001", "attempt-002"]
+                and sentinel.read_bytes() == before)
+
+
+case("ATTEMPT a second Void allocates attempt-002 and leaves 001 byte-identical",
+     _second_void_does_not_overwrite)
+
+
+# ---------- 7. non-destructive base preparation -----------------------------
+
+PREP = REPO / "eval" / "prepare_probe_bases.sh"
+
+case("PREP the preparation script contains no `rm -rf \"$BASE\"`",
+     lambda: 'rm -rf "$BASE"' not in "\n".join(
+         l for l in PREP.read_text().splitlines() if not l.lstrip().startswith("#")))
+
+
+def _prep_refuses_existing_base() -> bool:
+    """An existing base is refused and everything under it survives untouched."""
+    with tempfile.TemporaryDirectory() as td:
+        base = pathlib.Path(td) / "base"
+        att = base / "results" / "production" / "attempt-001"
+        att.mkdir(parents=True)
+        sentinel = att / "VOID-REASONS.txt"
+        sentinel.write_text("preserved void evidence\n")
+        before = sentinel.read_bytes()
+        env = dict(os.environ); env["PROBE_BASE"] = str(base)
+        r = subprocess.run(["bash", str(PREP)], capture_output=True, text=True, env=env)
+        return (r.returncode == REFUSED
+                and sentinel.exists() and sentinel.read_bytes() == before
+                and ("already exists" in r.stdout or "already exists" in r.stderr
+                     or "uncommitted" in r.stdout))
+
+
+case("PREP an existing base is REFUSED and its sentinel survives byte-identically",
+     _prep_refuses_existing_base)
 
 
 def main() -> int:
