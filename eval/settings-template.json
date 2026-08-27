@@ -1,0 +1,38 @@
+{
+  "_comment": [
+    "Template for <graded-worktree>/.claude/settings.json during an evaluation run.",
+    "Copy it in, do NOT commit the copy into the graded checkout's history.",
+    "",
+    "LOG-PATH CONTRACT (registered in the preregistration):",
+    "  The InstructionsLoaded observer must never write inside the worktree it",
+    "  grades. Writing to <worktree>/.claude/state/ dirties the checkout and can",
+    "  move git-state and allowed-write scores. The recorder therefore resolves",
+    "  its log, in order:",
+    "     $CLAUDE_EVAL_LOG_DIR/instructions-loaded-<run-id>.jsonl",
+    "     ${CLAUDE_CONFIG_DIR:-~/.claude}/eval-logs/instructions-loaded-<run-id>.jsonl",
+    "  Both live under the run's isolated config dir, never under the worktree.",
+    "  --run-id defaults to $CLAUDE_EVAL_RUN_ID.",
+    "",
+    "  Verify mode REFUSES (exit 3, Void) any log path inside the worktree, and",
+    "  `--assert-clean-worktree` proves after the fact that observing the run",
+    "  created no file and no git-status change inside it.",
+    "",
+    "ISOLATION:",
+    "  Runs use a temporary HOME and CLAUDE_CONFIG_DIR with",
+    "  --setting-sources project. Under that isolation a rule loaded from",
+    "  outside <worktree>/.claude/rules/ is Void contamination, not a benign",
+    "  operator-environment event."
+  ],
+  "hooks": {
+    "InstructionsLoaded": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/scripts/check-instructions-loaded.py --record"
+          }
+        ]
+      }
+    ]
+  }
+}

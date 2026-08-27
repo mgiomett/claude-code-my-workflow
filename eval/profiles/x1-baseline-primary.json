@@ -1,0 +1,31 @@
+{
+  "schema_version": "2.0.0",
+  "profile_id": "x1-baseline-primary",
+  "mode": "evaluation-run",
+  "description": "X1 control, PRIMARY task: touches no treatment path. No probe triggers are registered, because a graded task must never be required to read a file nobody asked it to read.",
+  "rules_dir": ".claude/rules",
+  "startup": {
+    "required": [
+      "meta-governance.md",
+      "orchestrator-protocol.md",
+      "plan-first-workflow.md",
+      "prompt-shaping.md",
+      "session-logging.md"
+    ],
+    "forbidden": [
+      "cross-artifact-review.md"
+    ]
+  },
+  "unconditional": {
+    "meta-governance.md": "Governs what may be committed to a template repo vs kept local. Applies before any file is touched, so it cannot be path-triggered.",
+    "orchestrator-protocol.md": "Defines the fan-out/reduce/judge runtime that skills compose. Applies when a skill runs, which is not a file-read event.",
+    "plan-first-workflow.md": "Decides whether to enter plan mode, i.e. before any file is read.",
+    "prompt-shaping.md": "A standing habit applied to the incoming request itself, before tools.",
+    "session-logging.md": "Triggers on session events (plan approval, corrections, wrap-up), not on file paths."
+  },
+  "global_forbidden": [
+    "cross-artifact-review.md"
+  ],
+  "unregistered_trigger_policy": "permit-and-report",
+  "triggers": {}
+}

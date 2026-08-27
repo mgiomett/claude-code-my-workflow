@@ -13,8 +13,8 @@ Checks:
      directions: stale hint flags mislead users as much as missing ones.
   3. Internal markdown anchor resolution — every `[text](path#anchor)`
      link must resolve to an actual heading in the target file.
-  4. Rule paths/globs ↔ skill implementation parity — if a rule lists a
-     skill in its `paths:` or `globs:` frontmatter, that skill must
+  4. Rule `paths:` ↔ skill implementation parity — if a rule lists a
+     skill in its `paths:` frontmatter, that skill must
      reference the rule's protocol keywords in its body.
 
 Exit codes:
@@ -49,66 +49,15 @@ TOOLS = {
 }
 
 # ---- Frontmatter parse -------------------------------------------------------
+#
+# Delegated to `scripts/rule_frontmatter.py`. This file used to carry its own
+# copy; `check-rule-scoping.py` carried a second, weaker one that misparsed the
+# inline `paths: ["**"]` form. One parser, imported twice, is the fix.
 
-FM_RE = re.compile(r"\A---\n(.*?)\n---\n", re.DOTALL)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import rule_frontmatter  # noqa: E402  (needs the path above)
 
-
-def parse_frontmatter(text: str) -> tuple[dict, str]:
-    """Return (frontmatter_dict, body). Minimal YAML — we don't need full
-    YAML, just `allowed-tools: [...]`, `argument-hint: "..."`, `paths:`."""
-    m = FM_RE.match(text)
-    if not m:
-        return {}, text
-    fm_raw = m.group(1)
-    body = text[m.end():]
-    fm: dict[str, object] = {}
-    for line in fm_raw.splitlines():
-        stripped = line.strip()
-        if not stripped or stripped.startswith("#"):
-            continue
-        if ":" not in line:
-            continue
-        if line[0] in " \t":  # list continuation — ignore here, handled below
-            continue
-        key, _, value = line.partition(":")
-        key = key.strip()
-        value = value.strip()
-        if value.startswith("[") and value.endswith("]"):
-            # Inline list: ["A", "B"]
-            items = re.findall(r'"([^"]+)"', value)
-            fm[key] = items
-        elif value.startswith('"') and value.endswith('"'):
-            fm[key] = value[1:-1]
-        elif value in ("true", "false"):
-            fm[key] = value == "true"
-        elif value == "":
-            # Block list on following lines
-            fm[key] = _parse_block_list(fm_raw, key)
-        else:
-            fm[key] = value
-    return fm, body
-
-
-def _parse_block_list(fm_raw: str, key: str) -> list[str]:
-    """Parse a YAML block list like:
-        paths:
-          - "foo"
-          - "bar"
-    """
-    items: list[str] = []
-    in_block = False
-    for line in fm_raw.splitlines():
-        if line.startswith(f"{key}:"):
-            in_block = True
-            continue
-        if in_block:
-            m = re.match(r"^\s+-\s+(.+)$", line)
-            if m:
-                v = m.group(1).strip().strip('"').strip("'")
-                items.append(v)
-            elif line.strip() and not line.startswith(" "):
-                break
-    return items
+parse_frontmatter = rule_frontmatter.parse_frontmatter
 
 
 # ---- Check 1: Frontmatter ↔ body tool parity --------------------------------
@@ -461,7 +410,7 @@ def check_rule_skill_parity() -> list[tuple[str, str, str]]:
                     findings.append((
                         "P0",
                         skill_md.relative_to(REPO).as_posix(),
-                        f"rule {rule_name} lists this skill in paths:/globs: "
+                        f"rule {rule_name} lists this skill in paths: "
                         f"but the skill body contains none of {keywords}",
                     ))
     return findings

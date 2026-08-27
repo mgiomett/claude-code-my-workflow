@@ -1,7 +1,8 @@
 {
-  "schema_version": "1.0.0",
-  "profile_id": "x1-baseline",
-  "description": "X1 control arm. Identical to production: meta-governance.md unconditional.",
+  "schema_version": "2.0.0",
+  "profile_id": "x1-baseline-probe",
+  "mode": "integration-probe",
+  "description": "X1 control arm preflight. Identical expected state to production: meta-governance.md unconditional.",
   "rules_dir": ".claude/rules",
   "startup": {
     "required": [
@@ -22,7 +23,19 @@
     "prompt-shaping.md": "A standing habit applied to the incoming request itself, before tools.",
     "session-logging.md": "Triggers on session events (plan approval, corrections, wrap-up), not on file paths."
   },
+  "global_forbidden": [
+    "cross-artifact-review.md"
+  ],
+  "unregistered_trigger_policy": "fail",
   "triggers": {
+    ".claude/rules/quality-gates.md": {
+      "required": [
+        "summary-parity.md"
+      ],
+      "forbidden": [
+        "cross-artifact-review.md"
+      ]
+    },
     "scripts/R/03_analyze.R": {
       "required": [
         "content-invariants.md",
@@ -33,14 +46,6 @@
         "r-code-conventions.md",
         "replication-protocol.md",
         "tikz-measurement.md"
-      ],
-      "forbidden": [
-        "cross-artifact-review.md"
-      ]
-    },
-    ".claude/rules/quality-gates.md": {
-      "required": [
-        "summary-parity.md"
       ],
       "forbidden": [
         "cross-artifact-review.md"

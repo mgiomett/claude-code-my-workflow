@@ -15,13 +15,22 @@ does, in effect:
 a rule carrying only `globs:` loads on **every** session while looking scoped.
 
 CHECKS
+    S0  frontmatter that opens with `---` but never closes             FAIL
     S1  no rule contains `globs:` or `alwaysApply:`                    FAIL
     S2  a rule with no `paths:` is unconditional, and is allowed only
         if the SELECTED PROFILE lists it with a non-empty rationale      FAIL
-    S3  a rule WITH `paths:` must parse to a non-empty list            FAIL
+    S3  a rule WITH `paths:` must parse to a non-empty LIST — a scalar
+        (`paths: "scripts/**"`) and an empty list are both rejected     FAIL
     S4  a degenerate universal scope (empty after stripping, or all
         `**`) loads unconditionally and is rejected                    FAIL
     S5  a pattern matching no current repo file                        WARN
+
+FRONTMATTER PARSING
+    Parsing is delegated to `scripts/rule_frontmatter.py`, the single parser in
+    this repo. This script previously carried its own regex parser that read the
+    inline form `paths: ["**"]` as the *string* `["**"]`; since that string is
+    not `"**"`, S4 never fired on the inline syntax and a universally-scoped
+    rule passed as correctly scoped. Both syntaxes now parse to the same list.
 
 S5 warns rather than fails on purpose: a rule may legitimately anticipate files
 that do not exist yet (`R/**/*.R` in a repo with no package). An earlier draft
@@ -51,6 +60,9 @@ import re
 import subprocess
 import sys
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import rule_frontmatter  # noqa: E402  (needs the path above)
+
 REPO = pathlib.Path(__file__).resolve().parent.parent
 DEFAULT_PROFILE = REPO / "eval" / "profiles" / "production.json"
 INERT_KEYS = ("globs:", "alwaysApply:")
@@ -69,25 +81,24 @@ def load_unconditional(profile_path: pathlib.Path) -> dict[str, str]:
     return unc
 
 
-def parse_paths(text: str) -> tuple[list[str] | None, bool]:
-    """Return (paths, has_key). paths is None when the key is absent."""
-    if not text.startswith("---"):
-        return None, False
-    end = text.find("\n---", 3)
-    fm = text[3:end] if end > 0 else ""
-    if not re.search(r"^paths:", fm, re.M):
-        return None, False
-    out, in_paths = [], False
-    for line in fm.splitlines():
-        m = re.match(r"^([A-Za-z_]+):\s*(.*)$", line)
-        if m:
-            in_paths = m.group(1) == "paths"
-            if in_paths and m.group(2).strip():
-                out.append(m.group(2).strip().strip("\"'"))
-            continue
-        if in_paths and line.strip().startswith("- "):
-            out.append(line.strip()[2:].strip().strip("\"'"))
-    return out, True
+def parse_paths(text: str) -> tuple[object, str]:
+    """-> (value, status).
+
+    status is one of:
+        "unclosed"  frontmatter opened but never closed          -> S0
+        "absent"    no frontmatter, or no `paths:` key           -> S2
+        "present"   `paths:` exists; `value` carries its type    -> S3/S4/S5
+
+    `value` keeps its parsed type on purpose: a scalar `paths: "scripts/**"`
+    comes back as `str` and must fail S3, while `paths: ["scripts/**"]` comes
+    back as a one-element `list` and proceeds.
+    """
+    status, fm, _ = rule_frontmatter.parse(text)
+    if status == rule_frontmatter.UNCLOSED:
+        return None, "unclosed"
+    if status == rule_frontmatter.ABSENT or "paths" not in fm:
+        return None, "absent"
+    return fm["paths"], "present"
 
 
 def _match(path: str, pattern: str) -> bool:
@@ -132,9 +143,15 @@ def main() -> int:
                 fails.append(f"S1 {name}: contains inert `{key}` — Claude Code "
                              f"reads only `paths:`, so this does not scope anything")
 
-        paths, has_key = parse_paths(text)
+        paths, status = parse_paths(text)
 
-        if not has_key:                                                 # S2
+        if status == "unclosed":                                        # S0
+            fails.append(f"S0 {name}: frontmatter opens with `---` but never closes, "
+                         f"so Claude Code parses no `paths:` at all and the rule "
+                         f"loads unconditionally")
+            continue
+
+        if status == "absent":                                          # S2
             uncond.append(name)
             reason = allow.get(name)
             if not reason or not reason.strip():
@@ -143,7 +160,12 @@ def main() -> int:
                              f"with a rationale")
             continue
 
-        if not paths:                                                   # S3
+        if not isinstance(paths, list):                                 # S3 (scalar)
+            fails.append(f"S3 {name}: `paths:` is {type(paths).__name__} "
+                         f"({paths!r}), but it must be a list")
+            continue
+
+        if not paths:                                                   # S3 (empty)
             fails.append(f"S3 {name}: has `paths:` but it parses to an empty list")
             continue
 

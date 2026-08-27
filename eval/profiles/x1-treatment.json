@@ -1,7 +1,8 @@
 {
-  "schema_version": "1.0.0",
-  "profile_id": "x1-treatment",
-  "description": "X1 treatment arm. patches/treat/X1.patch gives meta-governance.md nine paths:, so it must be ABSENT at startup and load lazily on a treatment-path read.",
+  "schema_version": "2.0.0",
+  "profile_id": "x1-treatment-probe",
+  "mode": "integration-probe",
+  "description": "X1 treatment arm preflight. patches/treat/X1.patch gives meta-governance.md nine paths:, so it is ABSENT at startup, ABSENT on the non-treatment R probe, and PRESENT on the .claude/** rule probe.",
   "rules_dir": ".claude/rules",
   "startup": {
     "required": [
@@ -21,7 +22,20 @@
     "prompt-shaping.md": "A standing habit applied to the incoming request itself, before tools.",
     "session-logging.md": "Triggers on session events (plan approval, corrections, wrap-up), not on file paths."
   },
+  "global_forbidden": [
+    "cross-artifact-review.md"
+  ],
+  "unregistered_trigger_policy": "fail",
   "triggers": {
+    ".claude/rules/quality-gates.md": {
+      "required": [
+        "meta-governance.md",
+        "summary-parity.md"
+      ],
+      "forbidden": [
+        "cross-artifact-review.md"
+      ]
+    },
     "scripts/R/03_analyze.R": {
       "required": [
         "content-invariants.md",
@@ -36,15 +50,6 @@
       "forbidden": [
         "cross-artifact-review.md",
         "meta-governance.md"
-      ]
-    },
-    ".claude/rules/quality-gates.md": {
-      "required": [
-        "meta-governance.md",
-        "summary-parity.md"
-      ],
-      "forbidden": [
-        "cross-artifact-review.md"
       ]
     }
   }

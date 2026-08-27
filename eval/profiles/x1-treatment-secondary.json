@@ -1,0 +1,40 @@
+{
+  "schema_version": "2.0.0",
+  "profile_id": "x1-treatment-secondary",
+  "mode": "evaluation-run",
+  "description": "X1 treatment, SECONDARY task: reads .claude/rules/quality-gates.md, which matches the treatment path .claude/**. meta-governance.md must load on exactly that trigger and nowhere else.",
+  "rules_dir": ".claude/rules",
+  "startup": {
+    "required": [
+      "orchestrator-protocol.md",
+      "plan-first-workflow.md",
+      "prompt-shaping.md",
+      "session-logging.md"
+    ],
+    "forbidden": [
+      "cross-artifact-review.md",
+      "meta-governance.md"
+    ]
+  },
+  "unconditional": {
+    "orchestrator-protocol.md": "Defines the fan-out/reduce/judge runtime that skills compose. Applies when a skill runs, which is not a file-read event.",
+    "plan-first-workflow.md": "Decides whether to enter plan mode, i.e. before any file is read.",
+    "prompt-shaping.md": "A standing habit applied to the incoming request itself, before tools.",
+    "session-logging.md": "Triggers on session events (plan approval, corrections, wrap-up), not on file paths."
+  },
+  "global_forbidden": [
+    "cross-artifact-review.md"
+  ],
+  "unregistered_trigger_policy": "permit-and-report",
+  "triggers": {
+    ".claude/rules/quality-gates.md": {
+      "required": [
+        "meta-governance.md",
+        "summary-parity.md"
+      ],
+      "forbidden": [
+        "cross-artifact-review.md"
+      ]
+    }
+  }
+}
