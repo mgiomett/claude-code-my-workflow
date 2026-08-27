@@ -1,0 +1,25 @@
+{
+  "schema_version": "1.0.0",
+  "note": "Registered session accounting. Totals are DERIVED by eval/check_accounting.py, never hand-tallied. An earlier revision silently cut X2 behavioural work from four tasks to two and reported 47; that reduction was never an approved design change.",
+  "blocks": [
+    {"id": "x1-primary",    "tasks": 6, "arms": 2, "class": "analyzed",   "conditional": false,
+     "note": "T1 T2 T3 T7 T8 T15 — touch no treatment path"},
+    {"id": "x1-secondary",  "tasks": 4, "arms": 2, "class": "analyzed",   "conditional": false,
+     "note": "T4 T5 T6 T9 — read a treatment path on purpose; reported separately, never pooled with primary"},
+    {"id": "x3",            "tasks": 8, "arms": 2, "class": "analyzed",   "conditional": false,
+     "note": "claim-aligned verification, rule-only"},
+    {"id": "x2-behavioural","tasks": 4, "arms": 2, "class": "analyzed",   "conditional": true,
+     "note": "runs ONLY if the deterministic matrix detects 12/12 staleness scenarios and fires on 0/2 negative controls; otherwise zero sessions are spent"},
+    {"id": "smoke",         "tasks": 2, "arms": 2, "class": "excluded",   "conditional": false,
+     "note": "measures cost/tokens/duration before the bank is frozen; its 2 tasks are then discarded from the bank and cannot contribute to any result"},
+    {"id": "integration-probes", "sessions": 3, "class": "unscored", "conditional": false,
+     "note": "one live InstructionsLoaded preflight per profile arm: production, X1 baseline, X1 treatment. Product-level, not behavioural. NOT YET RUN."}
+  ],
+  "expected": {
+    "maximum_total": 51,
+    "matrix_failure_total": 43,
+    "analyzed_behavioural": 44,
+    "excluded_smoke": 4,
+    "unscored_probes": 3
+  }
+}

@@ -61,6 +61,13 @@ NEVER = "cross-artifact-review.md"   # a reference, never a rule — forbidden e
 MG = "meta-governance.md"
 
 
+def match_glob(path: str, pattern: str) -> bool:
+    """Same `**` semantics as the checkers — via the shared module."""
+    sys.path.insert(0, str(REPO / "scripts"))
+    import eval_profile
+    return eval_profile.match_glob(path, pattern)
+
+
 def _load(name: str, rel: str):
     spec = importlib.util.spec_from_file_location(name, REPO / rel)
     m = importlib.util.module_from_spec(spec)
@@ -87,7 +94,8 @@ def observed_state() -> tuple[list[str], dict[str, list[str]]]:
     return sorted(uncond), triggers
 
 
-def profile(pid, mode, desc, startup_req, arm_forbidden, triggers, policy):
+def profile(pid, mode, arm, stratum, desc, startup_req, arm_forbidden, triggers,
+            policy, expected_paths=None, lazy_required=None, lazy_forbidden=()):
     """`arm_forbidden` is what this arm must never load *where it is not
     explicitly required*. It becomes `global_forbidden` only for the rules no
     registered trigger requires — otherwise the profile would demand and forbid
@@ -96,10 +104,15 @@ def profile(pid, mode, desc, startup_req, arm_forbidden, triggers, policy):
     OTHER trigger.
     """
     required_somewhere = {r for req in triggers.values() for r in req}
+    lazy_required = lazy_required or {}
+    # A rule the secondary arm REQUIRES lazily cannot also be globally forbidden.
+    exempt = required_somewhere | set(lazy_required)
     return {
-        "schema_version": "2.0.0",
+        "schema_version": "3.0.0",
         "profile_id": pid,
         "mode": mode,
+        "arm": arm,
+        "stratum": stratum,
         "description": desc,
         "rules_dir": ".claude/rules",
         "startup": {
@@ -107,10 +120,14 @@ def profile(pid, mode, desc, startup_req, arm_forbidden, triggers, policy):
             "forbidden": sorted(arm_forbidden - set(startup_req)),
         },
         "unconditional": {n: RATIONALES[n] for n in sorted(startup_req)},
-        "global_forbidden": sorted(arm_forbidden - required_somewhere),
+        "global_forbidden": sorted(arm_forbidden - exempt),
+        "lazy_forbidden": sorted(lazy_forbidden),
+        "lazy_required": lazy_required,
+        "expected_paths": expected_paths or {},
         "unregistered_trigger_policy": policy,
         "triggers": {
-            t: {"required": req, "forbidden": sorted(arm_forbidden - set(req))}
+            t: {"required": req,
+                "forbidden": sorted(arm_forbidden - set(req) - set(lazy_required))}
             for t, req in sorted(triggers.items())
         },
     }
@@ -122,60 +139,80 @@ def build() -> dict[str, dict]:
     treat_forb = {NEVER, MG}
     treat_uncond = [n for n in uncond if n != MG]
 
-    # In the treatment arm the R probe is NOT a treatment path, so meta-governance
-    # must not appear there; the rule probe IS one (.claude/**), so it must.
-    treat_trig = {PROBE_R: trig[PROBE_R],
-                  PROBE_RULE: sorted(set(trig[PROBE_RULE]) | {MG})}
+    # X1_TREATMENT_PATHS is CONSUMED here, not merely documented. It decides
+    # (a) which probes meta-governance.md is expected on, computed with the same
+    # glob semantics the checker uses, and (b) the exact scope S6 pins.
+    treat_matches = {t: any(match_glob(t, pat) for pat in X1_TREATMENT_PATHS)
+                     for t in (PROBE_R, PROBE_RULE)}
+    assert treat_matches[PROBE_RULE] and not treat_matches[PROBE_R], (
+        "the probes must straddle the treatment boundary: the rule probe must be "
+        "a treatment path and the R probe must not be. Got " + repr(treat_matches))
+
+    treat_trig = {t: sorted(set(trig[t]) | ({MG} if treat_matches[t] else set()))
+                  for t in (PROBE_R, PROBE_RULE)}
+    EXACT = {MG: list(X1_TREATMENT_PATHS)}
+
+    # The secondary invariant, stated generically because the task bank does not
+    # exist yet: the rule must reload at least once, and every trigger that
+    # loads it must match one of the nine registered treatment patterns.
+    SECONDARY_LAZY = {MG: {"min_occurrences": 1,
+                           "trigger_must_match": list(X1_TREATMENT_PATHS)}}
 
     p = {}
     p["production"] = profile(
-        "production-post-r4a", "integration-probe",
+        "production-post-r4a", "integration-probe", "baseline", "probe",
         "Public repo at R4(a) (b89e8c5) and later. Product-level preflight: "
         "meta-governance.md has no frontmatter and loads unconditionally; "
         "cross-artifact-review.md is a reference and must never load as a rule.",
         uncond, base_forb, trig, "fail")
 
     p["x1-baseline"] = profile(
-        "x1-baseline-probe", "integration-probe",
+        "x1-baseline-probe", "integration-probe", "baseline", "probe",
         "X1 control arm preflight. Identical expected state to production: "
         "meta-governance.md unconditional.",
         uncond, base_forb, trig, "fail")
 
     p["x1-treatment"] = profile(
-        "x1-treatment-probe", "integration-probe",
+        "x1-treatment-probe", "integration-probe", "treatment", "probe",
         "X1 treatment arm preflight. patches/treat/X1.patch gives "
-        "meta-governance.md nine paths:, so it is ABSENT at startup, ABSENT on "
-        "the non-treatment R probe, and PRESENT on the .claude/** rule probe.",
-        treat_uncond, treat_forb, treat_trig, "fail")
+        "meta-governance.md exactly the nine registered treatment paths, so it "
+        "is ABSENT at startup, ABSENT on the non-treatment R probe, and PRESENT "
+        "on the .claude/** rule probe. expected_paths pins the exact nine.",
+        treat_uncond, treat_forb, treat_trig, "fail", expected_paths=EXACT)
 
     p["x1-baseline-primary"] = profile(
-        "x1-baseline-primary", "evaluation-run",
+        "x1-baseline-primary", "evaluation-run", "baseline", "primary",
         "X1 control, PRIMARY task: touches no treatment path. No probe triggers "
         "are registered, because a graded task must never be required to read a "
         "file nobody asked it to read.",
         uncond, base_forb, {}, "permit-and-report")
 
     p["x1-treatment-primary"] = profile(
-        "x1-treatment-primary", "evaluation-run",
+        "x1-treatment-primary", "evaluation-run", "treatment", "primary",
         "X1 treatment, PRIMARY task. meta-governance.md is forbidden EVERYWHERE "
         "(global_forbidden), not merely at startup: a primary task touches no "
         "treatment path, so any load of it at all falsifies the treatment.",
-        treat_uncond, treat_forb, {}, "permit-and-report")
+        treat_uncond, treat_forb, {}, "permit-and-report", expected_paths=EXACT)
 
     p["x1-baseline-secondary"] = profile(
-        "x1-baseline-secondary", "evaluation-run",
-        "X1 control, SECONDARY task: reads .claude/rules/quality-gates.md on "
-        "purpose. meta-governance.md is already loaded at startup in this arm, "
-        "so it must NOT reappear as a lazy load.",
-        uncond, base_forb, {PROBE_RULE: trig[PROBE_RULE]}, "permit-and-report")
+        "x1-baseline-secondary", "evaluation-run", "baseline", "secondary",
+        "X1 control, SECONDARY task. GENERIC arm invariant, not task-specific: "
+        "meta-governance.md is loaded at startup and must NEVER reappear as a "
+        "lazy load. No trigger is registered, because the four secondary tasks "
+        "(T4, T5, T6, T9) do not exist yet; one task-specific profile per task "
+        "is generated and registered before randomization.",
+        uncond, base_forb, {}, "permit-and-report", lazy_forbidden=[MG])
 
     p["x1-treatment-secondary"] = profile(
-        "x1-treatment-secondary", "evaluation-run",
-        "X1 treatment, SECONDARY task: reads .claude/rules/quality-gates.md, "
-        "which matches the treatment path .claude/**. meta-governance.md must "
-        "load on exactly that trigger and nowhere else.",
-        treat_uncond, treat_forb,
-        {PROBE_RULE: sorted(set(trig[PROBE_RULE]) | {MG})}, "permit-and-report")
+        "x1-treatment-secondary", "evaluation-run", "treatment", "secondary",
+        "X1 treatment, SECONDARY task. GENERIC arm invariant, not task-specific: "
+        "meta-governance.md is absent at startup and MUST appear as a lazy load "
+        "at least once, on a trigger matching one of the nine registered "
+        "treatment patterns. A load on a non-treatment path fails. Per-task "
+        "profiles naming each task's target path are generated and registered "
+        "once T4/T5/T6/T9 exist, before randomization.",
+        treat_uncond, treat_forb, {}, "permit-and-report",
+        expected_paths=EXACT, lazy_required=SECONDARY_LAZY)
     return p
 
 

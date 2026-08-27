@@ -52,18 +52,30 @@ LAZY_R = ["content-invariants.md", "inference-robustness.md",
 
 # ---------- fixture builders --------------------------------------------------
 
+X1_PATHS = ["CLAUDE.md", "MEMORY.md", "README.md", "CHANGELOG.md", ".gitignore",
+            ".claude/**", "quality_reports/**", "templates/**", "guide/**"]
+
+
 def profile(tmp: pathlib.Path, uncond: list[str], triggers: dict[str, list[str]],
             mode: str = "integration-probe",
             global_forbidden: list[str] = (NEVER,),
             policy: str = "fail",
             startup_forbidden: list[str] = (NEVER,),
+            arm: str = "baseline", stratum: str = "probe",
+            lazy_forbidden: list[str] = (),
+            lazy_required: dict | None = None,
+            expected_paths: dict | None = None,
             override: dict | None = None) -> pathlib.Path:
-    d = {"schema_version": "2.0.0", "profile_id": "synthetic", "mode": mode,
+    d = {"schema_version": "3.0.0", "profile_id": "synthetic", "mode": mode,
+         "arm": arm, "stratum": stratum,
          "description": "test fixture", "rules_dir": ".claude/rules",
          "startup": {"required": sorted(uncond),
                      "forbidden": sorted(startup_forbidden)},
          "unconditional": {k: RAT for k in sorted(uncond)},
          "global_forbidden": sorted(global_forbidden),
+         "lazy_forbidden": sorted(lazy_forbidden),
+         "lazy_required": lazy_required or {},
+         "expected_paths": expected_paths or {},
          "unregistered_trigger_policy": policy,
          "triggers": {t: {"required": sorted(v),
                           "forbidden": sorted(set(startup_forbidden) - set(v))}
@@ -82,6 +94,12 @@ def worktree(tmp: pathlib.Path, rule_names: list[str]) -> pathlib.Path:
     (wt / "scripts" / "R" / "03_analyze.R").write_text("# fixture\n")
     for n in set(rule_names) | {"quality-gates.md"}:
         (wt / ".claude" / "rules" / n).write_text("# fixture\n")
+    # a treatment-path file and a non-treatment-path file, for the secondary tests
+    (wt / "CLAUDE.md").write_text("# fixture\n")
+    (wt / "guide").mkdir(exist_ok=True)
+    (wt / "guide" / "workflow-guide.qmd").write_text("# fixture\n")
+    (wt / "Slides").mkdir(exist_ok=True)
+    (wt / "Slides" / "Lecture01.tex").write_text("% fixture\n")
     return wt
 
 
@@ -122,7 +140,9 @@ def case(name, fn):
 
 def _arm(uncond, triggers, log_startup, log_lazy, extra=None, timeout="4",
          mode="integration-probe", global_forbidden=(NEVER,), policy="fail",
-         startup_forbidden=(NEVER,), override=None):
+         startup_forbidden=(NEVER,), override=None, arm="baseline",
+         stratum="probe", lazy_forbidden=(), lazy_required=None,
+         expected_paths=None):
     with tempfile.TemporaryDirectory() as td:
         tmp = pathlib.Path(td)
         names = set(uncond) | set(log_startup) | {NEVER}
@@ -130,7 +150,8 @@ def _arm(uncond, triggers, log_startup, log_lazy, extra=None, timeout="4",
             names |= set(v)
         wt = worktree(tmp, sorted(names))
         pr = profile(tmp, uncond, triggers, mode, list(global_forbidden), policy,
-                     list(startup_forbidden), override)
+                     list(startup_forbidden), arm, stratum, list(lazy_forbidden),
+                     lazy_required, expected_paths, override)
         lg = log(tmp, wt, log_startup, log_lazy, extra)
         return run_instr(pr, lg, wt, timeout=timeout)
 
@@ -570,8 +591,10 @@ def _scope(profile_name: str, rules: dict[str, list[str] | None]) -> int:
 
 
 PROD_RULES = {n: None for n in UNCOND_5}
-TREAT_RULES = {**{n: None for n in UNCOND_4},
-               MG: [".claude/**", "templates/**"]}
+# The treated fixture must carry the FULL registered nine-path scope. It used to
+# carry two patterns, which satisfied S2/S3/S4 and was accepted as "the
+# treatment"; S6 now rejects that, and the case below would silently invert.
+TREAT_RULES = {**{n: None for n in UNCOND_4}, MG: list(X1_PATHS)}
 
 case("RS production profile accepts production rule set",
      lambda: _scope("production.json", PROD_RULES) == OK)
@@ -667,6 +690,282 @@ def _profiles_fresh() -> bool:
 
 
 case("GP eval/profiles/*.json match the rules currently on disk", _profiles_fresh)
+
+
+# ---- 13. malformed SCALAR types: Void with a diagnostic, never a traceback ---
+#
+# `load_profile` used to do `p["mode"] not in MODES` before checking that
+# `p["mode"]` was a string. `"mode": []` therefore raised
+# `TypeError: unhashable type: 'list'` out of the instrument. A traceback is not
+# a verdict.
+
+BAD_SCALARS = [("list", []), ("object", {}), ("number", 7), ("bool", True),
+               ("null", None), ("empty-string", "")]
+
+def _scalar_void(field: str, value) -> tuple[int, str]:
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td)
+        wt = worktree(tmp, UNCOND_5)
+        pr = profile(tmp, UNCOND_5, {}, override={field: value})
+        lg = log(tmp, wt, UNCOND_5, {})
+        r = subprocess.run(
+            [sys.executable, str(INSTR), "--verify", "--profile", str(pr),
+             "--log", str(lg), "--worktree", str(wt), "--settle", "0.1",
+             "--timeout", "4"], capture_output=True, text=True)
+        return r.returncode, r.stderr
+
+
+def _scalar_ok(field, label, value):
+    rc, err = _scalar_void(field, value)
+    return rc == VOID and "VOID:" in err and "Traceback" not in err
+
+
+for _field in ("schema_version", "mode", "unregistered_trigger_policy", "arm",
+               "stratum", "rules_dir", "profile_id"):
+    for _label, _value in BAD_SCALARS:
+        case(f"PV {_field} as {_label} -> Void with a diagnostic, no traceback",
+             (lambda f=_field, l=_label, v=_value: _scalar_ok(f, l, v)))
+
+case("PV the same malformed scalar is Void in check-rule-scoping too "
+     "(shared validator)",
+     lambda: _scope_bad_profile({"mode": []}) == VOID)
+
+
+def _scope_bad_profile(override: dict) -> int:
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td)
+        rd = tmp / "rules"; rd.mkdir(parents=True)
+        for n in UNCOND_5:
+            (rd / n).write_text("# fixture\n")
+        pr = profile(tmp, UNCOND_5, {}, override=override)
+        return subprocess.run(
+            [sys.executable, str(SCOPE), "--profile", str(pr),
+             "--rules-dir", str(rd)], capture_output=True, text=True).returncode
+
+
+# ---- 14. record mode refuses unsafe paths BEFORE writing --------------------
+
+def _record_refuses(log_from_wt=None, run_id="ok-run") -> tuple[bool, bool, bool]:
+    """-> (worktree unchanged, verifier says Void, the refused log was not created).
+
+    `log_from_wt` is a callable so the log path is built from THIS helper's own
+    worktree. An earlier version took a prebuilt path from a different temp
+    worktree, so the path was legitimately outside the tree under test and the
+    recorder correctly accepted it — the harness was wrong, not the instrument.
+    """
+    import os
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td)
+        wt = worktree(tmp, UNCOND_5)
+        env = dict(os.environ)
+        env["CLAUDE_CONFIG_DIR"] = str(tmp / "cfg")
+        env.pop("CLAUDE_EVAL_LOG_DIR", None)
+        before = {p for p in wt.rglob("*") if p.is_file()}
+
+        log_arg = log_from_wt(wt) if log_from_wt else None
+        # `--run-id=<v>` (not `--run-id <v>`) so a leading-dash value reaches the
+        # program instead of being eaten by argparse as an option.
+        cmd = [sys.executable, str(INSTR), "--record", f"--run-id={run_id}",
+               "--worktree", str(wt)]
+        if log_arg:
+            cmd += ["--log", str(log_arg)]
+        r = subprocess.run(cmd, input=json.dumps(
+            {"hook_event_name": "InstructionsLoaded",
+             "file_path": str(wt / ".claude/rules" / UNCOND_5[0]),
+             "load_reason": "include"}),
+            capture_output=True, text=True, env=env)
+
+        after = {p for p in wt.rglob("*") if p.is_file()}
+        clean = (before == after) and r.returncode == 0
+        not_created = (log_arg is None) or (not pathlib.Path(log_arg).exists())
+
+        pr = profile(tmp, UNCOND_5, {})
+        v = subprocess.run(
+            [sys.executable, str(INSTR), "--verify", "--profile", str(pr),
+             "--worktree", str(wt), f"--run-id={run_id}", "--settle", "0.1",
+             "--timeout", "2"], capture_output=True, text=True, env=env)
+        return clean, v.returncode == VOID, not_created
+
+
+INSIDE_LOG = lambda wt: wt / ".claude" / "state" / "instructions-loaded.jsonl"
+
+case("REC an in-worktree --log creates NO file and the recorder still exits 0",
+     lambda: _record_refuses(log_from_wt=INSIDE_LOG) == (True, True, True))
+
+case("REC after an in-worktree --log refusal the VERIFIER returns Void",
+     lambda: _record_refuses(log_from_wt=INSIDE_LOG)[1])
+
+case("REC verify mode does NOT get the record-mode exit-0 exemption",
+     lambda: _verify_inside_log_is_void())
+
+
+def _verify_inside_log_is_void() -> int:
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td)
+        wt = worktree(tmp, UNCOND_5)
+        inside = wt / ".claude" / "state" / "il.jsonl"
+        inside.parent.mkdir(parents=True, exist_ok=True)
+        inside.write_text("")
+        return run_instr(profile(tmp, UNCOND_5, {}), inside, wt) == VOID
+
+
+for _bad_id in ("../escape", "a/b", "..", "", "x\\y", "-lead", "a" * 80,
+                "with space", "sub/../dir"):
+    case(f"REC unsafe run-id {_bad_id!r} writes nothing anywhere",
+         (lambda rid=_bad_id: _record_refuses(run_id=rid) == (True, True, True)))
+
+
+def _safe_run_id_still_works() -> bool:
+    clean, void, _ = _record_refuses(run_id="run-001")
+    # A SAFE id writes outside the worktree: the tree stays clean, and the
+    # verifier now DOES find a log, so it is no longer Void.
+    return clean and not void
+
+
+case("REC a safe run-id writes outside the worktree and IS observed",
+     _safe_run_id_still_works)
+
+
+# ---- 15. external trigger paths are Void, before any policy -----------------
+
+def _trigger(tfp_maker, policy="permit-and-report") -> int:
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td)
+        wt = worktree(tmp, UNCOND_5 + [NEVER, "quality-gates.md"])
+        pr = profile(tmp, UNCOND_5, {}, "evaluation-run", [NEVER], policy)
+        lg = log(tmp, wt, UNCOND_5, {}, extra=[{
+            "hook_event_name": "InstructionsLoaded",
+            "file_path": str(wt / ".claude/rules/quality-gates.md"),
+            "load_reason": "path_glob_match",
+            "trigger_file_path": tfp_maker(tmp, wt)}])
+        return run_instr(pr, lg, wt)
+
+
+case("TRG absolute EXTERNAL trigger path is Void, not permit-and-report",
+     lambda: _trigger(lambda tmp, wt: "/etc/hosts") == VOID)
+
+case("TRG ../ traversal trigger path is Void",
+     lambda: _trigger(lambda tmp, wt: str(wt / ".." / "escape.R")) == VOID)
+
+def _symlink_escape(tmp, wt):
+    outside = tmp / "outside"; outside.mkdir(exist_ok=True)
+    (outside / "target.R").write_text("# fixture\n")
+    link = wt / "link.R"
+    if not link.exists():
+        link.symlink_to(outside / "target.R")
+    return str(link)
+
+
+case("TRG symlink escaping the worktree is Void (resolved, not lexical)",
+     lambda: _trigger(_symlink_escape) == VOID)
+
+case("TRG a valid IN-worktree unregistered trigger is permitted and reported",
+     lambda: _trigger(lambda tmp, wt: str(wt / "scripts/R/03_analyze.R")) == OK)
+
+case("TRG the same in-worktree unregistered trigger FAILS under policy=fail",
+     lambda: _trigger(lambda tmp, wt: str(wt / "scripts/R/03_analyze.R"),
+                      policy="fail") == FAIL)
+
+
+# ---- 16. X1 secondary invariants -------------------------------------------
+
+SEC_LAZY = {MG: {"min_occurrences": 1, "trigger_must_match": X1_PATHS}}
+
+
+def _secondary(lazy_events: dict, arm="treatment") -> int:
+    if arm == "treatment":
+        return _arm(UNCOND_4, {}, UNCOND_4, lazy_events, mode="evaluation-run",
+                    global_forbidden=(NEVER,), policy="permit-and-report",
+                    startup_forbidden=(NEVER, MG), arm="treatment",
+                    stratum="secondary", lazy_required=SEC_LAZY,
+                    expected_paths={MG: X1_PATHS})
+    return _arm(UNCOND_5, {}, UNCOND_5, lazy_events, mode="evaluation-run",
+                global_forbidden=(NEVER,), policy="permit-and-report",
+                startup_forbidden=(NEVER,), arm="baseline",
+                stratum="secondary", lazy_forbidden=[MG])
+
+
+case("SEC treatment secondary that NEVER loads meta-governance FAILS",
+     lambda: _secondary({"Slides/Lecture01.tex": ["quality-gates.md"]}) == FAIL)
+
+case("SEC treatment secondary loading it on ONE valid treatment path PASSES",
+     lambda: _secondary({"guide/workflow-guide.qmd": [MG]}) == OK)
+
+case("SEC treatment secondary loading it on a NON-treatment path FAILS",
+     lambda: _secondary({"Slides/Lecture01.tex": [MG]}) == FAIL)
+
+case("SEC treatment secondary loading it on BOTH a valid and an invalid path FAILS",
+     lambda: _secondary({"guide/workflow-guide.qmd": [MG],
+                         "Slides/Lecture01.tex": [MG]}) == FAIL)
+
+case("SEC baseline secondary reloading it lazily FAILS (lazy_forbidden)",
+     lambda: _secondary({"guide/workflow-guide.qmd": [MG]}, arm="baseline") == FAIL)
+
+case("SEC baseline secondary with no lazy reload PASSES",
+     lambda: _secondary({"guide/workflow-guide.qmd": ["quality-gates.md"]},
+                        arm="baseline") == OK)
+
+
+# ---- 17. S6: the exact nine-path treatment ---------------------------------
+
+def _scope_paths(paths: list[str]) -> int:
+    """meta-governance.md carrying exactly `paths`, scored by the treatment profile."""
+    with tempfile.TemporaryDirectory() as td:
+        rd = pathlib.Path(td) / "rules"; rd.mkdir(parents=True)
+        for n in UNCOND_4:
+            (rd / n).write_text("# fixture\n")
+        body = "---\npaths:\n" + "".join(f'  - "{p}"\n' for p in paths) + "---\n# f\n"
+        (rd / MG).write_text(body)
+        return subprocess.run(
+            [sys.executable, str(SCOPE), "--profile",
+             str(PROFILES / "x1-treatment.json"), "--rules-dir", str(rd)],
+            capture_output=True, text=True).returncode
+
+
+case("S6 the OLD two-path treatment fixture now FAILS "
+     "(it satisfied S2/S3/S4 and was accepted as the treatment)",
+     lambda: _scope_paths([".claude/**", "templates/**"]) == FAIL)
+
+case("S6 the complete nine-path treatment PASSES",
+     lambda: _scope_paths(X1_PATHS) == OK)
+
+case("S6 nine paths in a different ORDER still PASSES (set equality)",
+     lambda: _scope_paths(list(reversed(X1_PATHS))) == OK)
+
+case("S6 one path MISSING FAILS", lambda: _scope_paths(X1_PATHS[:-1]) == FAIL)
+
+case("S6 one EXTRA path FAILS",
+     lambda: _scope_paths(X1_PATHS + ["Slides/**"]) == FAIL)
+
+case("S6 a DUPLICATED path FAILS",
+     lambda: _scope_paths(X1_PATHS + [".claude/**"]) == FAIL)
+
+case("S6 a SUBSTITUTED path FAILS",
+     lambda: _scope_paths([p for p in X1_PATHS if p != "guide/**"] + ["docs/**"]) == FAIL)
+
+
+# ---- 18. settings parity and session accounting ----------------------------
+
+case("SET eval/settings.eval.json satisfies the registered contract",
+     lambda: subprocess.run(
+         [sys.executable, str(REPO / "eval" / "check_settings_parity.py")],
+         capture_output=True, text=True).returncode == 0)
+
+
+def _accounting() -> bool:
+    r = subprocess.run([sys.executable, str(REPO / "eval" / "check_accounting.py"),
+                        "--json"], capture_output=True, text=True)
+    if r.returncode != 0:
+        return False
+    d = json.loads(r.stdout)
+    return (d["maximum_total"] == 51 and d["matrix_failure_total"] == 43
+            and d["analyzed_behavioural"] == 44 and d["excluded_smoke"] == 4
+            and d["unscored_probes"] == 3
+            and d["per_block"]["x2-behavioural"] == 8)
+
+
+case("ACC session accounting derives 51 max / 43 on matrix failure, X2 = 8",
+     _accounting)
 
 
 def main() -> int:

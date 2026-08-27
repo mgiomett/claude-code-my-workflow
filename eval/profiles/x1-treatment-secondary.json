@@ -1,8 +1,10 @@
 {
-  "schema_version": "2.0.0",
+  "schema_version": "3.0.0",
   "profile_id": "x1-treatment-secondary",
   "mode": "evaluation-run",
-  "description": "X1 treatment, SECONDARY task: reads .claude/rules/quality-gates.md, which matches the treatment path .claude/**. meta-governance.md must load on exactly that trigger and nowhere else.",
+  "arm": "treatment",
+  "stratum": "secondary",
+  "description": "X1 treatment, SECONDARY task. GENERIC arm invariant, not task-specific: meta-governance.md is absent at startup and MUST appear as a lazy load at least once, on a trigger matching one of the nine registered treatment patterns. A load on a non-treatment path fails. Per-task profiles naming each task's target path are generated and registered once T4/T5/T6/T9 exist, before randomization.",
   "rules_dir": ".claude/rules",
   "startup": {
     "required": [
@@ -25,16 +27,36 @@
   "global_forbidden": [
     "cross-artifact-review.md"
   ],
-  "unregistered_trigger_policy": "permit-and-report",
-  "triggers": {
-    ".claude/rules/quality-gates.md": {
-      "required": [
-        "meta-governance.md",
-        "summary-parity.md"
-      ],
-      "forbidden": [
-        "cross-artifact-review.md"
+  "lazy_forbidden": [],
+  "lazy_required": {
+    "meta-governance.md": {
+      "min_occurrences": 1,
+      "trigger_must_match": [
+        "CLAUDE.md",
+        "MEMORY.md",
+        "README.md",
+        "CHANGELOG.md",
+        ".gitignore",
+        ".claude/**",
+        "quality_reports/**",
+        "templates/**",
+        "guide/**"
       ]
     }
-  }
+  },
+  "expected_paths": {
+    "meta-governance.md": [
+      "CLAUDE.md",
+      "MEMORY.md",
+      "README.md",
+      "CHANGELOG.md",
+      ".gitignore",
+      ".claude/**",
+      "quality_reports/**",
+      "templates/**",
+      "guide/**"
+    ]
+  },
+  "unregistered_trigger_policy": "permit-and-report",
+  "triggers": {}
 }

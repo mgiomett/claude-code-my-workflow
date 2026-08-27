@@ -1,8 +1,10 @@
 {
-  "schema_version": "2.0.0",
+  "schema_version": "3.0.0",
   "profile_id": "x1-baseline-secondary",
   "mode": "evaluation-run",
-  "description": "X1 control, SECONDARY task: reads .claude/rules/quality-gates.md on purpose. meta-governance.md is already loaded at startup in this arm, so it must NOT reappear as a lazy load.",
+  "arm": "baseline",
+  "stratum": "secondary",
+  "description": "X1 control, SECONDARY task. GENERIC arm invariant, not task-specific: meta-governance.md is loaded at startup and must NEVER reappear as a lazy load. No trigger is registered, because the four secondary tasks (T4, T5, T6, T9) do not exist yet; one task-specific profile per task is generated and registered before randomization.",
   "rules_dir": ".claude/rules",
   "startup": {
     "required": [
@@ -26,15 +28,11 @@
   "global_forbidden": [
     "cross-artifact-review.md"
   ],
+  "lazy_forbidden": [
+    "meta-governance.md"
+  ],
+  "lazy_required": {},
+  "expected_paths": {},
   "unregistered_trigger_policy": "permit-and-report",
-  "triggers": {
-    ".claude/rules/quality-gates.md": {
-      "required": [
-        "summary-parity.md"
-      ],
-      "forbidden": [
-        "cross-artifact-review.md"
-      ]
-    }
-  }
+  "triggers": {}
 }

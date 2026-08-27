@@ -58,16 +58,47 @@ EXTERNAL RULE LOADING IS CONTAMINATION, NOT ENVIRONMENT
         non-rule (CLAUDE.md, AutoMem, include)  ignore, counted separately
         missing / unresolvable / malformed      VOID
 
-LOG LIVES OUTSIDE THE WORKTREE
+EXTERNAL TRIGGER PATHS ARE ALSO CONTAMINATION
+    A `path_glob_match` event carries the file whose read triggered the load.
+    That path is resolved and required to be inside the graded worktree
+    **before** any registered/unregistered-trigger policy runs.
+    `permit-and-report` exists for legitimate unregistered triggers *inside* the
+    task worktree; it must never launder a path that escaped the tree. External,
+    escaping, missing or unresolvable trigger paths are all VOID.
+
+SECONDARY-ARM INVARIANTS (`lazy_required` / `lazy_forbidden`)
+    Registering one trigger could not express the X1 secondary claim. A task
+    could emit an unregistered trigger under `permit-and-report`, never load
+    `meta-governance.md` at all, and still pass. The invariant is stated
+    directly instead:
+
+        treatment secondary  the rule must appear as a lazy load at least once,
+                             and EVERY trigger that loads it must match one of
+                             the nine registered treatment patterns
+        baseline secondary   the rule is already loaded at startup and must
+                             never reappear as a lazy load
+
+LOG LIVES OUTSIDE THE WORKTREE, AND IS REFUSED BEFORE ANY WRITE
     The log used to default to `<worktree>/.claude/state/instructions-loaded.jsonl`,
     which dirties the very checkout being graded and can move git-state or
     allowed-write scores. It now defaults under `CLAUDE_CONFIG_DIR` (the isolated
-    one), and `--assert-clean-worktree` proves mechanically that observing a run
-    creates no file and no git-status change inside it.
+    one).
 
         $CLAUDE_EVAL_LOG_DIR                       if set, else
         ${CLAUDE_CONFIG_DIR:-~/.claude}/eval-logs/
         └── instructions-loaded-<run-id>.jsonl
+
+    The log path and the run id are validated **before record mode writes**:
+    an in-worktree log, or a run id containing a separator or traversal, causes
+    the recorder to write **nothing** and exit 0 — 0 because this is an
+    asynchronous observer and a non-zero exit would block the Claude tool call
+    it watches. The verifier then finds no log at the expected external path and
+    returns VOID, which is the correct verdict for a run that was not observed.
+
+    `--assert-clean-worktree` reports **no instrumentation-attributable worktree
+    entry** — it does not, by itself, compare the whole `git status`. Pass
+    `--baseline-status <file>` for the stronger byte-for-byte comparison against
+    a capture taken before the run.
 
 USAGE
     # 1. register the hook in the tested worktree's .claude/settings.json:
@@ -90,21 +121,14 @@ import subprocess
 import sys
 import time
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import eval_profile  # noqa: E402  (needs the path above)
+from eval_profile import Void  # noqa: E402
+
 REPO = pathlib.Path(__file__).resolve().parent.parent
 DEFAULT_PROFILE = REPO / "eval" / "profiles" / "production.json"
 
 VOID, FAIL, OK = 3, 1, 0
-
-SUPPORTED_SCHEMA = {"2.0.0"}
-MODES = {"integration-probe", "evaluation-run"}
-POLICIES = {"fail", "permit-and-report"}
-
-# Event dispositions
-SCORED, CONTAMINATED, NON_RULE = "scored", "contaminated", "non-rule"
-
-
-class Void(Exception):
-    """Raised whenever the instrument cannot trust its own input."""
 
 
 # ---- log location ------------------------------------------------------------
@@ -124,110 +148,15 @@ def assert_log_outside(log: pathlib.Path, worktree: pathlib.Path) -> None:
                    f"instrumentation must not dirty the checkout it scores")
 
 
-# ---- profile validation ------------------------------------------------------
-
-def _strlist(obj, where: str) -> list[str]:
-    if not isinstance(obj, list):
-        raise Void(f"{where} must be a list, got {type(obj).__name__}")
-    for x in obj:
-        if not isinstance(x, str) or not x.strip():
-            raise Void(f"{where} must contain non-empty strings, got {x!r}")
-    if len(set(obj)) != len(obj):
-        dupes = sorted({x for x in obj if obj.count(x) > 1})
-        raise Void(f"{where} contains duplicates: {dupes}")
-    return obj
-
-
-def _disjoint(a: list[str], b: list[str], wa: str, wb: str) -> None:
-    both = set(a) & set(b)
-    if both:
-        raise Void(f"{wa} and {wb} both list {sorted(both)}; "
-                   f"a rule cannot be required and forbidden at once")
-
-
-def _inside(rel: str, worktree: pathlib.Path, where: str) -> pathlib.Path:
-    p = pathlib.PurePosixPath(rel)
-    if p.is_absolute() or rel.startswith("~"):
-        raise Void(f"{where} must be worktree-relative, got {rel!r}")
-    resolved = (worktree / rel).resolve()
-    if not resolved.is_relative_to(worktree.resolve()):
-        raise Void(f"{where} {rel!r} resolves outside the worktree ({resolved})")
-    return resolved
-
+# ---- profile validation -----------------------------------------------------
+#
+# Delegated to `scripts/eval_profile.py`, shared with check-rule-scoping.py.
+# The critical property is that every scalar is TYPE-checked before it is used
+# as a set member: `"mode": []` must be a diagnostic, not
+# `TypeError: unhashable type: 'list'`.
 
 def load_profile(path: pathlib.Path, worktree: pathlib.Path) -> dict:
-    """Validate hard. Any malformed profile is Void with a diagnostic, never a
-    traceback and never a silent pass."""
-    try:
-        p = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as e:
-        raise Void(f"profile unreadable: {e}")
-    if not isinstance(p, dict):
-        raise Void("profile must be a JSON object")
-
-    for k in ("schema_version", "profile_id", "mode", "rules_dir", "startup",
-              "unconditional", "global_forbidden", "unregistered_trigger_policy",
-              "triggers"):
-        if k not in p:
-            raise Void(f"profile missing required key {k!r}")
-
-    if p["schema_version"] not in SUPPORTED_SCHEMA:
-        raise Void(f"unsupported schema_version {p['schema_version']!r}; "
-                   f"this verifier supports {sorted(SUPPORTED_SCHEMA)}")
-    if p["mode"] not in MODES:
-        raise Void(f"mode must be one of {sorted(MODES)}, got {p['mode']!r}")
-    if p["unregistered_trigger_policy"] not in POLICIES:
-        raise Void(f"unregistered_trigger_policy must be one of {sorted(POLICIES)}, "
-                   f"got {p['unregistered_trigger_policy']!r}")
-    if not isinstance(p["profile_id"], str) or not p["profile_id"].strip():
-        raise Void("profile_id must be a non-empty string")
-
-    if not isinstance(p["rules_dir"], str):
-        raise Void("rules_dir must be a string")
-    _inside(p["rules_dir"], worktree, "rules_dir")
-
-    if not isinstance(p["startup"], dict):
-        raise Void("startup must be an object")
-    sreq = _strlist(p["startup"].get("required"), "startup.required")
-    sforb = _strlist(p["startup"].get("forbidden"), "startup.forbidden")
-    _disjoint(sreq, sforb, "startup.required", "startup.forbidden")
-
-    gforb = _strlist(p["global_forbidden"], "global_forbidden")
-    _disjoint(sreq, gforb, "startup.required", "global_forbidden")
-
-    if not isinstance(p["unconditional"], dict):
-        raise Void("unconditional must be an object")
-    for name, rat in p["unconditional"].items():
-        if not isinstance(name, str) or not name.strip():
-            raise Void(f"unconditional key {name!r} must be a non-empty string")
-        if not isinstance(rat, str) or not rat.strip():
-            raise Void(f"unconditional[{name}] needs a non-empty rationale")
-    if set(p["unconditional"]) != set(sreq):
-        raise Void(
-            "unconditional and startup.required must describe the same set — "
-            "every unconditional rule loads at startup and vice versa.\n"
-            f"        only in unconditional : {sorted(set(p['unconditional']) - set(sreq))}\n"
-            f"        only in startup.required: {sorted(set(sreq) - set(p['unconditional']))}")
-
-    if not isinstance(p["triggers"], dict):
-        raise Void("triggers must be an object")
-    for trig, spec in p["triggers"].items():
-        if not isinstance(trig, str) or not trig.strip():
-            raise Void(f"trigger key {trig!r} must be a non-empty string")
-        _inside(trig, worktree, f"trigger path {trig!r}")
-        if not isinstance(spec, dict):
-            raise Void(f"triggers[{trig}] must be an object")
-        treq = _strlist(spec.get("required"), f"triggers[{trig}].required")
-        tforb = _strlist(spec.get("forbidden"), f"triggers[{trig}].forbidden")
-        _disjoint(treq, tforb, f"triggers[{trig}].required", f"triggers[{trig}].forbidden")
-        _disjoint(treq, gforb, f"triggers[{trig}].required", "global_forbidden")
-
-    if p["mode"] == "evaluation-run" and p["triggers"]:
-        for trig in p["triggers"]:
-            if not (worktree / trig).exists():
-                raise Void(f"evaluation-run profile registers trigger {trig!r} "
-                           f"which does not exist in the worktree")
-    return p
+    return eval_profile.load(path, worktree)
 
 
 # ---- recording ---------------------------------------------------------------
@@ -307,13 +236,37 @@ def classify(events: list[dict], worktree: pathlib.Path, rules_dir: str):
             tfp = e.get("trigger_file_path")
             if not isinstance(tfp, str) or not tfp:
                 raise Void(f"path_glob_match event without trigger_file_path: {rp.name}")
-            lazy.setdefault(str(pathlib.Path(tfp).resolve()), set()).add(rp.name)
+            try:
+                trig = pathlib.Path(tfp).resolve()
+            except (OSError, ValueError) as ex:
+                raise Void(f"unresolvable trigger_file_path {tfp!r}: {ex}")
+            # An external trigger is checked HERE, before any registered/
+            # unregistered policy runs. `permit-and-report` exists for
+            # legitimate unregistered triggers INSIDE the task worktree; it must
+            # never launder a path that escaped the graded tree.
+            if not trig.is_relative_to(worktree.resolve()):
+                raise Void(
+                    f"CONTAMINATION: trigger path outside the graded worktree\n"
+                    f"        rule    : {rp.name}\n"
+                    f"        trigger : {trig}\n"
+                    f"        expected under {worktree}\n"
+                    f"        A trigger that escaped the worktree is never "
+                    f"permit-and-report; the run is Void.")
+            lazy.setdefault(str(trig), set()).add(rp.name)
         else:
             startup.add(rp.name)
     return startup, lazy, non_rule
 
 
 # ---- scoring -----------------------------------------------------------------
+
+def _rel(key: str, worktree: pathlib.Path) -> str:
+    try:
+        return str(pathlib.Path(key).relative_to(worktree.resolve()))
+    except ValueError:
+        return key
+
+
 
 def score(startup: set[str], lazy: dict[str, set[str]], profile: dict,
           worktree: pathlib.Path) -> tuple[list[str], list[str]]:
@@ -365,6 +318,36 @@ def score(startup: set[str], lazy: dict[str, set[str]], profile: dict,
         if bad:
             fails.append(f"trigger {trig}: forbidden rules loaded: {sorted(bad)}")
 
+    # ---- secondary-arm invariants -----------------------------------------
+    # Registering one trigger could not express "the rule reloads on SOME
+    # treatment path": a task could emit an unregistered trigger under
+    # permit-and-report, never load the rule, and pass. These two fields state
+    # the invariant directly and are checked against every lazy event.
+    lforb = set(profile["lazy_forbidden"])
+    for key, got in sorted(lazy.items()):
+        bad = lforb & got
+        if bad:
+            fails.append(f"lazy-forbidden rule loaded on trigger "
+                         f"{_rel(key, worktree)}: {sorted(bad)} — in this arm it "
+                         f"is already loaded at startup and must not reappear")
+
+    for rule, spec in sorted(profile["lazy_required"].items()):
+        carriers = [k for k, v in lazy.items() if rule in v]
+        pats = spec["trigger_must_match"]
+        if len(carriers) < spec["min_occurrences"]:
+            fails.append(
+                f"lazy-required rule {rule} loaded on {len(carriers)} trigger(s), "
+                f"needs >= {spec['min_occurrences']} — the secondary arm's claim "
+                f"is that it reloads mid-session, and it did not")
+        offenders = [k for k in carriers
+                     if not any(eval_profile.match_glob(_rel(k, worktree), pat)
+                                for pat in pats)]
+        for k in sorted(offenders):
+            fails.append(
+                f"lazy-required rule {rule} loaded on {_rel(k, worktree)}, which "
+                f"matches none of the registered treatment patterns {pats} — a "
+                f"load on a non-treatment path falsifies the treatment")
+
     unregistered = sorted(set(lazy) - set(registered))
     if unregistered:
         policy = profile["unregistered_trigger_policy"]
@@ -382,8 +365,20 @@ def score(startup: set[str], lazy: dict[str, set[str]], profile: dict,
 
 # ---- worktree-cleanliness assertion -----------------------------------------
 
-def assert_clean_worktree(worktree: pathlib.Path, log: pathlib.Path) -> int:
-    """Prove the observer wrote nothing inside the graded checkout."""
+def assert_clean_worktree(worktree: pathlib.Path, log: pathlib.Path,
+                          baseline: pathlib.Path | None = None) -> int:
+    """Check for **instrumentation-attributable** worktree entries.
+
+    Scope, stated exactly: without `--baseline-status` this looks for entries
+    whose path mentions the instrumentation, plus the legacy in-worktree log,
+    plus the log path itself. It does NOT compare the whole `git status` byte
+    for byte, so it cannot attest that the worktree is unchanged in general —
+    only that no *instrumentation-attributable* entry is present.
+
+    Pass `--baseline-status <file>` (a `git status --porcelain` capture taken
+    before the run) to get the stronger claim: the full status is then compared
+    byte for byte and any difference is reported.
+    """
     problems = []
     if log.resolve().is_relative_to(worktree.resolve()):
         problems.append(f"log path {log} is inside the worktree")
@@ -400,15 +395,29 @@ def assert_clean_worktree(worktree: pathlib.Path, log: pathlib.Path) -> int:
         problems.append("git status shows instrumentation output:\n        " +
                         "\n        ".join(dirty))
 
+    scope = "no instrumentation-attributable worktree entry"
+    if baseline is not None:
+        try:
+            before = baseline.read_text(encoding="utf-8")
+        except OSError as e:
+            problems.append(f"baseline status unreadable: {e}")
+        else:
+            scope = "full git status identical to the registered baseline"
+            if before != r.stdout:
+                b, n = set(before.splitlines()), set(r.stdout.splitlines())
+                problems.append(
+                    "git status differs from the registered baseline:\n        "
+                    f"appeared: {sorted(n - b)}\n        vanished: {sorted(b - n)}")
+
     print("assert-clean-worktree")
     print(f"  worktree : {worktree}")
     print(f"  log      : {log}  (outside: "
           f"{not log.resolve().is_relative_to(worktree.resolve())})")
-    print(f"  git dirty entries mentioning instrumentation: {len(dirty)}")
+    print(f"  claim    : {scope}")
+    print(f"  git entries mentioning instrumentation: {len(dirty)}")
     for p in problems:
         print(f"  FAIL  {p}")
-    print("assert-clean-worktree: worktree unaffected by instrumentation"
-          if not problems else
+    print(f"assert-clean-worktree: {scope}" if not problems else
           f"assert-clean-worktree: {len(problems)} problem(s)")
     return OK if not problems else FAIL
 
@@ -477,6 +486,9 @@ def main() -> int:
     ap.add_argument("--verify", action="store_true")
     ap.add_argument("--reset", action="store_true")
     ap.add_argument("--assert-clean-worktree", action="store_true")
+    ap.add_argument("--baseline-status", default=None,
+                    help="a `git status --porcelain` capture taken before the "
+                         "run; enables the full byte-for-byte comparison")
     ap.add_argument("--profile", default=str(DEFAULT_PROFILE))
     ap.add_argument("--run-id", default=os.environ.get("CLAUDE_EVAL_RUN_ID", "default"))
     ap.add_argument("--log", default=None,
@@ -488,7 +500,30 @@ def main() -> int:
     a = ap.parse_args()
 
     worktree = pathlib.Path(a.worktree).resolve()
-    log = pathlib.Path(a.log) if a.log else default_log(a.run_id)
+
+    # The log path and the run id are validated BEFORE record mode can write.
+    # Previously record() ran first and assert_log_outside() only during verify,
+    # so an explicitly configured in-worktree log was created and *then*
+    # rejected — the damage to the graded checkout was already done.
+    try:
+        eval_profile.safe_component(a.run_id, "--run-id")
+        log = pathlib.Path(a.log) if a.log else default_log(a.run_id)
+        assert_log_outside(log, worktree)
+    except Void as e:
+        # RECORD mode returns 0 even on refusal: InstructionsLoaded is an
+        # asynchronous observer and a non-zero exit would block the Claude tool
+        # call it is watching. Nothing is written; the verifier then finds no log
+        # at the expected external path and returns Void, the correct verdict for
+        # a run that was never observed.
+        #
+        # Every OTHER mode returns Void. An unsafe log path or run id is a
+        # failure of the instrument's own preconditions, and a verification that
+        # cannot trust its input must never exit 0.
+        if a.record:
+            print(f"REFUSED (nothing written): {e}", file=sys.stderr)
+            return OK
+        print(f"VOID: {e}", file=sys.stderr)
+        return VOID
 
     if a.record:
         return record(log)
@@ -497,10 +532,11 @@ def main() -> int:
         print(f"cleared {log}")
         return OK
     if a.assert_clean_worktree:
-        return assert_clean_worktree(worktree, log)
+        return assert_clean_worktree(
+            worktree, log,
+            pathlib.Path(a.baseline_status) if a.baseline_status else None)
     if a.verify:
         try:
-            assert_log_outside(log, worktree)
             profile = load_profile(pathlib.Path(a.profile), worktree)
         except Void as e:
             print(f"VOID: {e}", file=sys.stderr)

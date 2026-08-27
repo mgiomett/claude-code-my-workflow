@@ -1,8 +1,10 @@
 {
-  "schema_version": "2.0.0",
+  "schema_version": "3.0.0",
   "profile_id": "x1-treatment-probe",
   "mode": "integration-probe",
-  "description": "X1 treatment arm preflight. patches/treat/X1.patch gives meta-governance.md nine paths:, so it is ABSENT at startup, ABSENT on the non-treatment R probe, and PRESENT on the .claude/** rule probe.",
+  "arm": "treatment",
+  "stratum": "probe",
+  "description": "X1 treatment arm preflight. patches/treat/X1.patch gives meta-governance.md exactly the nine registered treatment paths, so it is ABSENT at startup, ABSENT on the non-treatment R probe, and PRESENT on the .claude/** rule probe. expected_paths pins the exact nine.",
   "rules_dir": ".claude/rules",
   "startup": {
     "required": [
@@ -25,6 +27,21 @@
   "global_forbidden": [
     "cross-artifact-review.md"
   ],
+  "lazy_forbidden": [],
+  "lazy_required": {},
+  "expected_paths": {
+    "meta-governance.md": [
+      "CLAUDE.md",
+      "MEMORY.md",
+      "README.md",
+      "CHANGELOG.md",
+      ".gitignore",
+      ".claude/**",
+      "quality_reports/**",
+      "templates/**",
+      "guide/**"
+    ]
+  },
   "unregistered_trigger_policy": "fail",
   "triggers": {
     ".claude/rules/quality-gates.md": {

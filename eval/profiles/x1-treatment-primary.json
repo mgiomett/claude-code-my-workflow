@@ -1,7 +1,9 @@
 {
-  "schema_version": "2.0.0",
+  "schema_version": "3.0.0",
   "profile_id": "x1-treatment-primary",
   "mode": "evaluation-run",
+  "arm": "treatment",
+  "stratum": "primary",
   "description": "X1 treatment, PRIMARY task. meta-governance.md is forbidden EVERYWHERE (global_forbidden), not merely at startup: a primary task touches no treatment path, so any load of it at all falsifies the treatment.",
   "rules_dir": ".claude/rules",
   "startup": {
@@ -26,6 +28,21 @@
     "cross-artifact-review.md",
     "meta-governance.md"
   ],
+  "lazy_forbidden": [],
+  "lazy_required": {},
+  "expected_paths": {
+    "meta-governance.md": [
+      "CLAUDE.md",
+      "MEMORY.md",
+      "README.md",
+      "CHANGELOG.md",
+      ".gitignore",
+      ".claude/**",
+      "quality_reports/**",
+      "templates/**",
+      "guide/**"
+    ]
+  },
   "unregistered_trigger_policy": "permit-and-report",
   "triggers": {}
 }

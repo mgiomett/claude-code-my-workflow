@@ -24,6 +24,14 @@ CHECKS
     S4  a degenerate universal scope (empty after stripping, or all
         `**`) loads unconditionally and is rejected                    FAIL
     S5  a pattern matching no current repo file                        WARN
+    S6  a rule the profile declares in `expected_paths` must carry
+        EXACTLY that set of patterns — no missing, extra, duplicated
+        or substituted pattern (order ignored)                         FAIL
+
+S6 exists because S2/S3/S4 only ever asked whether a rule had *some* non-empty
+scope. The X1 treatment is a specific NINE-pattern scope on
+`meta-governance.md`; a two-pattern fixture satisfied every earlier check and
+was accepted as "the treatment". It is not.
 
 FRONTMATTER PARSING
     Parsing is delegated to `scripts/rule_frontmatter.py`, the single parser in
@@ -61,24 +69,20 @@ import subprocess
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import rule_frontmatter  # noqa: E402  (needs the path above)
+import eval_profile  # noqa: E402  (needs the path above)
+import rule_frontmatter  # noqa: E402
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 DEFAULT_PROFILE = REPO / "eval" / "profiles" / "production.json"
 INERT_KEYS = ("globs:", "alwaysApply:")
 
 
-def load_unconditional(profile_path: pathlib.Path) -> dict[str, str]:
-    """The allowlist + rationales, from the profile. Never hardcoded."""
-    data = json.loads(profile_path.read_text(encoding="utf-8"))
-    unc = data.get("unconditional")
-    if not isinstance(unc, dict):
-        raise SystemExit(f"profile {profile_path}: `unconditional` must be an object")
-    for name, rat in unc.items():
-        if not isinstance(rat, str) or not rat.strip():
-            raise SystemExit(f"profile {profile_path}: unconditional[{name}] "
-                             f"needs a non-empty rationale")
-    return unc
+def load_profile(profile_path: pathlib.Path, worktree: pathlib.Path) -> dict:
+    """Full validation via the shared module — the same one
+    `check-instructions-loaded.py` uses, so a profile cannot be valid for one
+    instrument and malformed for the other. A malformed profile exits 3 (Void)
+    with a diagnostic; it never raises."""
+    return eval_profile.load(profile_path, worktree)
 
 
 def parse_paths(text: str) -> tuple[object, str]:
@@ -130,7 +134,13 @@ def main() -> int:
         profile_path = pathlib.Path(argv[argv.index("--profile") + 1])
     if "--rules-dir" in argv:
         rules_dir = pathlib.Path(argv[argv.index("--rules-dir") + 1])
-    allow = load_unconditional(profile_path)
+    try:
+        profile = load_profile(profile_path, REPO)
+    except eval_profile.Void as e:
+        print(f"VOID: {e}", file=sys.stderr)
+        return 3
+    allow = profile["unconditional"]
+    expected_paths = profile["expected_paths"]
 
     files = repo_files()
     fails, warns, uncond = [], [], []
@@ -176,6 +186,19 @@ def main() -> int:
                          f"Claude Code loads it unconditionally despite looking scoped")
             continue
 
+        if name in expected_paths:                                      # S6
+            want, got = expected_paths[name], list(paths)
+            dupes = sorted({x for x in got if got.count(x) > 1})
+            if dupes:
+                fails.append(f"S6 {name}: duplicate pattern(s) {dupes} in `paths:`")
+            if set(got) != set(want):
+                fails.append(
+                    f"S6 {name}: `paths:` is not the registered treatment scope"
+                    f"\n        missing: {sorted(set(want) - set(got))}"
+                    f"\n        extra:   {sorted(set(got) - set(want))}"
+                    f"\n        (order is ignored; set equality is required — "
+                    f"{len(want)} pattern(s) expected, {len(set(got))} distinct found)")
+
         for pat in paths:                                               # S5
             if not any(_match(f, pat) for f in files):
                 warns.append(f"S5 {name}: pattern {pat!r} matches no tracked file "
@@ -195,6 +218,8 @@ def main() -> int:
     print(f"  profile            : {profile_path.name}")
     print(f"  rules scanned      : {len(list(rules_dir.glob('*.md')))}")
     print(f"  unconditional      : {len(uncond)}  {sorted(uncond)}")
+    for r, pats in sorted(expected_paths.items()):
+        print(f"  exact scope [{r}] : {len(pats)} registered pattern(s)")
     for w in warns:
         print(f"  WARN  {w}")
     for f in fails:

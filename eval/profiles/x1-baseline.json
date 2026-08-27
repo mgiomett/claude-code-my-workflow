@@ -1,7 +1,9 @@
 {
-  "schema_version": "2.0.0",
+  "schema_version": "3.0.0",
   "profile_id": "x1-baseline-probe",
   "mode": "integration-probe",
+  "arm": "baseline",
+  "stratum": "probe",
   "description": "X1 control arm preflight. Identical expected state to production: meta-governance.md unconditional.",
   "rules_dir": ".claude/rules",
   "startup": {
@@ -26,6 +28,9 @@
   "global_forbidden": [
     "cross-artifact-review.md"
   ],
+  "lazy_forbidden": [],
+  "lazy_required": {},
+  "expected_paths": {},
   "unregistered_trigger_policy": "fail",
   "triggers": {
     ".claude/rules/quality-gates.md": {
