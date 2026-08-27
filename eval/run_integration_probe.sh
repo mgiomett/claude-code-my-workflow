@@ -1,5 +1,32 @@
 #!/usr/bin/env bash
 #
+# SUPERSEDED — DO NOT RUN. Use eval/run_integration_probe_v2.sh.
+#
+# The secret handling in this script is sound and is carried forward unchanged.
+# Its EXECUTION VALIDITY is not, and a cross-audit found five gaps that could
+# each turn an unusable run into a PASS:
+#
+#   1. it backgrounded claude and never distinguished "finished" from "killed",
+#      so a watchdog termination or a nonzero exit could still be scored;
+#   2. it never checked what the session actually did -- startup rule events fire
+#      before anything else, so a broken run still emits a plausible log;
+#   3. it copied the event log immediately and settled the COPY, which cannot
+#      observe a late asynchronous write to the source;
+#   4. it RECORDED its input hashes instead of COMPARING them, so a clean
+#      worktree at the wrong commit would have run and been recorded faithfully;
+#   5. it began with `rm -rf "$OUT"`, destroying the previous attempt -- including
+#      the evidence a VOID run exists to preserve -- and its downstream gate
+#      opened on the mere existence of a file named PASSED.
+#
+# This file is kept as the superseded artifact those corrections are measured
+# against. It refuses to execute.
+
+if [ "${PROBE_ALLOW_SUPERSEDED:-}" != "i-understand-this-is-superseded" ]; then
+  echo "  REFUSED: eval/run_integration_probe.sh is SUPERSEDED." >&2
+  echo "           Use: ./eval/run_integration_probe_v2.sh <arm>" >&2
+  exit 9
+fi
+#
 # run_integration_probe.sh — one live InstructionsLoaded integration probe.
 #
 #   ./eval/run_integration_probe.sh production
