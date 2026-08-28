@@ -3,31 +3,35 @@
 corrected_preflight_v2_gate.py — the prospective X1 gate.
 
     python3 eval/corrected_preflight_v2_gate.py check --arm x1-baseline \
-        --worktree WT --results RESULTS_ROOT
+        --preflight-worktree PROD_BASE --arm-worktree ARM_CHECKOUT \
+        --results RESULTS_ROOT
 
 Exit 0 = the gate opens. Exit 3 = locked, with mechanical reasons.
 
-SEPARATE FROM THE OLD GATE
-    `probe_gate.py check-receipt` is untouched and keeps its own semantics. This
-    is an additional, stricter gate that accepts ONE artifact type.
+TWO WORKTREES, NOT ONE
+    The receipt binds the PRODUCTION PREFLIGHT worktree's commit -- the base the
+    preflight ran on. The arm being unlocked is a DIFFERENT checkout: the
+    treatment base necessarily sits at a different commit, because it carries the
+    treatment patch. An earlier version passed the downstream worktree into
+    receipt verification, so a perfectly good receipt could never open
+    x1-treatment: it reported RECEIPT_STALE on a commit that was never supposed
+    to match.
 
-WHAT IT ACCEPTS
-    Only `CORRECTED-PREFLIGHT-V2-PASS-RECEIPT.json`, whose every bound identity
-    and attempt manifest is re-derived and compared at use time. It rejects:
+    The two identities are now separate arguments and are checked separately:
 
-      * anything named `PASS-RECEIPT.json` or `PASSED` -- the original
-        production receipt type;
-      * exploratory diagnostic artifacts (`observation.json`,
-        `VALID-DIAGNOSTIC-CALL`, anything under a `diagnostics/` root);
-      * a receipt with missing, additional, stale, malformed or mismatched
-        fields;
-      * a receipt binding fewer or more than two attempts.
+      1. the receipt is verified against `--preflight-worktree`;
+      2. `--arm-worktree` is validated against that ARM's registered immutable
+         inputs, via the unchanged probe_gate;
+      3. the arm worktree's HEAD is never compared to the receipt's commit.
 
-    With no valid corrected receipt, X1 stays LOCKED. That is the default, and
-    absence of a receipt is never treated as permission.
+EXACTLY ONE RECEIPT
+    Zero locks the gate, and so does more than one. "Any valid receipt wins"
+    would let a valid receipt sit beside a stale or malformed one and still open
+    the gate, which makes the stale artifact harmless to leave lying around --
+    precisely the wrong incentive.
 """
 from __future__ import annotations
-import argparse, pathlib, sys
+import argparse, pathlib, subprocess, sys
 
 OK, LOCKED = 0, 3
 REPO = pathlib.Path(__file__).resolve().parent.parent
@@ -39,43 +43,60 @@ EXPLORATORY_MARKERS = {"observation.json", "DIAGNOSTIC-ONLY.txt",
                        "observation.candidate.json"}
 
 
-def check(arm: str, worktree: pathlib.Path, results: pathlib.Path) -> list[str]:
+def check(arm: str, preflight_worktree: pathlib.Path, arm_worktree: pathlib.Path,
+          results: pathlib.Path) -> list[str]:
     reasons: list[str] = []
+    if not results.exists():
+        return [f"NO_RESULTS: {results} does not exist; X1 stays locked"]
+
+    for p in sorted(results.rglob("*")):
+        if not p.is_file():
+            continue
+        if p.name in REJECTED_NAMES:
+            reasons.append(f"WRONG_RECEIPT_TYPE: {p.name} is the original production "
+                           f"artifact and cannot open this gate")
+        if p.name in EXPLORATORY_MARKERS:
+            reasons.append(f"EXPLORATORY_ARTIFACT: {p.name} cannot open this gate")
+
     receipts = sorted(results.rglob(R.RECEIPT_NAME))
-    # Anything of the wrong type found where a receipt would live is called out
-    # rather than silently ignored, so a stale artifact cannot look like absence.
-    for bad in sorted(set(results.rglob("*")) if results.exists() else set()):
-        if bad.is_file() and bad.name in REJECTED_NAMES:
-            reasons.append(f"WRONG_RECEIPT_TYPE: {bad.name} is the original "
-                           f"production artifact and cannot open this gate")
-        if bad.is_file() and bad.name in EXPLORATORY_MARKERS:
-            reasons.append(f"EXPLORATORY_ARTIFACT: {bad.name} is exploratory and "
-                           f"cannot open this gate")
-    if not receipts:
-        reasons.append(f"NO_CORRECTED_RECEIPT: no {R.RECEIPT_NAME} under {results}; "
-                       f"X1 stays locked")
+    if len(receipts) == 0:
+        reasons.append(f"NO_CORRECTED_RECEIPT: no {R.RECEIPT_NAME} under {results}")
         return reasons
-    accepted = False
-    for rp in receipts:
-        problems = R.verify_receipt(rp, worktree)
-        if problems:
-            reasons += [f"{rp}: {p}" for p in problems]
-        else:
-            accepted = True
-    if accepted:
-        return []
-    return reasons or ["NO_VALID_CORRECTED_RECEIPT"]
+    if len(receipts) > 1:
+        reasons.append(f"MULTIPLE_RECEIPTS: {len(receipts)} corrected receipts found; "
+                       f"exactly one is required, so the gate locks rather than "
+                       f"picking a winner")
+        return reasons
+
+    # 1. the receipt is verified against the PREFLIGHT worktree
+    problems = R.verify_receipt(receipts[0], preflight_worktree)
+    reasons += [f"{receipts[0].name}: {p}" for p in problems]
+
+    # 2. the ARM worktree is validated against that arm's own registered inputs
+    r = subprocess.run([sys.executable, str(REPO / "eval" / "probe_gate.py"),
+                        "check-inputs", "--arm", arm, "--worktree", str(arm_worktree)],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        reasons.append(f"ARM_INPUTS: {arm} worktree {arm_worktree} does not match its "
+                       f"registered immutable inputs")
+    return reasons
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("action", choices=["check"])
     ap.add_argument("--arm", required=True, choices=["x1-baseline", "x1-treatment"])
-    ap.add_argument("--worktree", required=True)
+    ap.add_argument("--preflight-worktree", required=True,
+                    help="the registered production base the preflight ran on")
+    ap.add_argument("--arm-worktree", required=True,
+                    help="the arm checkout being unlocked (a DIFFERENT commit)")
     ap.add_argument("--results", required=True)
     a = ap.parse_args()
-    reasons = check(a.arm, pathlib.Path(a.worktree), pathlib.Path(a.results))
+    reasons = check(a.arm, pathlib.Path(a.preflight_worktree),
+                    pathlib.Path(a.arm_worktree), pathlib.Path(a.results))
     print(f"corrected-preflight-v2-gate [{a.arm}]")
+    print(f"  preflight worktree : {a.preflight_worktree}")
+    print(f"  arm worktree       : {a.arm_worktree}")
     for r in reasons:
         print(f"  LOCKED  {r}")
     print("corrected-preflight-v2-gate: OPEN" if not reasons

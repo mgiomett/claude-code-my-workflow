@@ -32,6 +32,8 @@ PINNED = [
     "eval/corrected_preflight_v2_receipt.py",
     "eval/corrected_preflight_v2_gate.py",
     "eval/corrected_preflight_v2_runtime.py",
+    "eval/corrected_preflight_v2_design.py",
+    "eval/corrected_preflight_v2_evidence.py",
 ]
 
 

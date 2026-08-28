@@ -138,6 +138,13 @@ WT="$BASE/$ARM"
 python3 "$REPO/eval/probe_gate.py" check-inputs --arm "$ARM" --worktree "$WT" >/dev/null 2>&1 \
   || die_refused "the probe inputs do not match the registered lock"
 
+# ---- pre-claim design-identity gate -----------------------------------------
+# Design drift used to be caught only by the receipt writer, i.e. after both
+# calls had been spent. A pre-existing mismatch costs nothing now: Refused, no
+# claim, no attempt. This also refuses a live CLAUDE_AUDIT_ARCHIVE redirect.
+python3 "$REPO/eval/corrected_preflight_v2_design.py" verify --worktree "$WT" \
+  || die_refused "the registered design inputs do not match; nothing was attempted"
+
 # ---- atomic one-shot claim ---------------------------------------------------
 # The bare mkdir, not a preceding existence check, decides ownership. Taken after
 # every Refused-class precondition and before attempt allocation or any call.
@@ -257,6 +264,9 @@ open('$OUT/VOID-REASONS.txt','a').write('\n'.join(d['reasons'])+'\n')
   python3 "$REPO/eval/corrected_preflight_v2_runtime.py" verify >/dev/null 2>&1 \
     || die_void "CPF2_RUNTIME_AFTER"
 
+  python3 "$REPO/eval/corrected_preflight_v2_design.py" verify --worktree "$WT" >/dev/null 2>&1 \
+    || die_void "DESIGN_AFTER_CALL: a registered design input changed during the call"
+
   # ---- SCORING: the unchanged verifier, the corrected profile ---------------
   python3 "$REPO/scripts/check-instructions-loaded.py" --verify \
       --profile "$PROFILE" --log "$OUT/instructions-loaded.jsonl" \
@@ -264,21 +274,10 @@ open('$OUT/VOID-REASONS.txt','a').write('\n'.join(d['reasons'])+'\n')
   VRC=$?
   echo "verifier exit=$VRC" >> "$OUT/verifier-output.txt"
   cat "$OUT/verifier-output.txt"
-  python3 - "$OUT" <<'PYX' > "$OUT/observed-sets.json" || die_void "OBSERVED_SETS_UNPARSEABLE"
-import json, pathlib, sys, collections
-out = pathlib.Path(sys.argv[1])
-rows = [json.loads(l) for l in (out/"instructions-loaded.jsonl").read_text().splitlines() if l.strip()]
-startup, lazy = [], collections.defaultdict(list)
-for r in rows:
-    n = pathlib.Path(r["file_path"]).name
-    if r.get("load_reason") == "path_glob_match":
-        lazy[pathlib.Path(r["trigger_file_path"]).name].append(n)
-    else:
-        startup.append(n)
-print(json.dumps({"startup": sorted(startup),
-                  "lazy_by_trigger": {k: sorted(v) for k, v in sorted(lazy.items())}},
-                 sort_keys=True, separators=(",", ":")))
-PYX
+  python3 "$REPO/eval/corrected_preflight_v2_evidence.py" \
+      --log "$OUT/instructions-loaded.jsonl" --worktree "$WT" \
+      --out "$OUT/observed-sets.json" \
+    || die_void "EVIDENCE: the log does not classify cleanly"
 
   case "$VRC" in
     0) PASSED=$((PASSED+1)); echo "PASS" > "$OUT/VERDICT.txt"; say "call $N: PASS" ;;
@@ -301,6 +300,8 @@ python3 "$REPO/eval/corrected_preflight_v2_runtime.py" verify >/dev/null 2>&1 \
   || die_void "CPF2_RUNTIME_AT_RECEIPT"
 python3 "$REPO/eval/probe_gate.py" check-inputs --arm "$ARM" --worktree "$WT" >/dev/null 2>&1 \
   || die_void "IMMUTABLE_INPUTS_AT_RECEIPT"
+python3 "$REPO/eval/corrected_preflight_v2_design.py" verify --worktree "$WT" >/dev/null 2>&1 \
+  || die_void "DESIGN_AT_RECEIPT: a registered design input changed before the receipt"
 
 python3 "$REPO/eval/corrected_preflight_v2_receipt.py" write \
     --attempts "$RESULTS"/attempt-* --worktree "$WT" \

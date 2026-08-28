@@ -50,8 +50,9 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 # NOT Path.home(): the runner exports a fresh HOME per call for isolation, so a
 # HOME-relative lookup would resolve into the temp dir and silently hash nothing.
 # The archive is a sibling of this repository; $CLAUDE_AUDIT_ARCHIVE overrides.
-ARCHIVE = pathlib.Path(os.environ.get("CLAUDE_AUDIT_ARCHIVE",
-                                      REPO.parent / "claude-code-audit-archive"))
+sys.path.insert(0, str(REPO / "eval"))
+import corrected_preflight_v2_design as CPD  # noqa: E402
+ARCHIVE = CPD.archive_root()   # refuses CLAUDE_AUDIT_ARCHIVE outside test mode
 
 MANIFEST_NAME = "ATTEMPT-MANIFEST.json"
 RECEIPT_NAME = "CORRECTED-PREFLIGHT-V2-PASS-RECEIPT.json"
@@ -189,19 +190,147 @@ def check_design_constants(d: dict) -> list[str]:
 
 # ---- receipt -----------------------------------------------------------------
 
+ATTEMPT_FIELDS = {"attempt", "attempt_manifest_sha256", "instructions_loaded_sha256",
+                  "verifier_evidence_sha256", "observed_sets"}
+CANONICAL_ATTEMPTS = ["attempt-001", "attempt-002"]
+
+
+def audit_attempts(attempts: list[pathlib.Path], results: pathlib.Path,
+                   worktree: pathlib.Path) -> list[str]:
+    """Refuse unless these really are two distinct, passing, canonical attempts.
+
+    A manifest proves an artifact has not changed since it was hashed. It proves
+    nothing about whether the artifact says PASS. So every claim is RE-DERIVED
+    from the archived evidence: the deterministic contract is re-run, the log is
+    re-classified, and the unchanged verifier is re-run against the corrected
+    profile. VERDICT.txt, execution-contract.json, verifier-output.txt and
+    observed-sets.json are treated as claims to check, never as authority.
+    """
+    import corrected_preflight_v2_contract as CPC
+    import corrected_preflight_v2_evidence as EV
+    problems: list[str] = []
+
+    names = [a.name for a in attempts]
+    if names != CANONICAL_ATTEMPTS:
+        problems.append(f"ATTEMPTS_NONCANONICAL: expected exactly "
+                        f"{CANONICAL_ATTEMPTS} in order, got {names}")
+    if len(set(names)) != len(names):
+        problems.append(f"ATTEMPTS_DUPLICATE_NAME: {names}")
+    reals = [a.resolve() for a in attempts]
+    if len(set(reals)) != len(reals):
+        problems.append("ATTEMPTS_ALIASED: two entries resolve to the same "
+                        "directory (duplicate, symlink or alias)")
+    for a in attempts:
+        if a.is_symlink():
+            problems.append(f"ATTEMPT_SYMLINK: {a.name} is a symlink")
+        if a.resolve().parent != results.resolve():
+            problems.append(f"ATTEMPT_NOT_DIRECT_CHILD: {a.name} is not a direct "
+                            f"child of {results}")
+    if problems:
+        return problems
+
+    profile = CORRECTED_PROFILE
+    for a in attempts:
+        v = (a / "VERDICT.txt")
+        if not v.is_file() or v.read_text().strip() != "PASS":
+            problems.append(f"ATTEMPT_NOT_PASS: {a.name} VERDICT.txt is not exactly PASS")
+        # re-run the contract from the archived transcript
+        try:
+            child = int((a / "child-exit-code.txt").read_text().strip())
+        except (OSError, ValueError):
+            child = None
+            problems.append(f"ATTEMPT_NO_CHILD_EXIT: {a.name}")
+        wd = (a / "watchdog-fired.txt").read_text().strip().lower() if (a / "watchdog-fired.txt").is_file() else "?"
+        if wd != "false":
+            problems.append(f"ATTEMPT_WATCHDOG: {a.name} watchdog_fired={wd}")
+        if child != 0:
+            problems.append(f"ATTEMPT_CHILD_EXIT: {a.name} exited {child}")
+        reasons, facts = CPC.check(a / "stream.jsonl", child, wd == "true",
+                                   str(worktree.resolve()))
+        if reasons:
+            problems.append(f"ATTEMPT_CONTRACT: {a.name}: {reasons[0]}")
+        # The STORED contract is bound in the receipt as evidence. Re-derivation
+        # is the truth, but a stored artifact that CONTRADICTS it means the
+        # attempt tree is internally inconsistent, and an inconsistent tree is
+        # not evidence of anything.
+        sc = a / "execution-contract.json"
+        if not sc.is_file():
+            problems.append(f"ATTEMPT_NO_CONTRACT_ARTIFACT: {a.name}")
+        else:
+            try:
+                stored_c = json.loads(sc.read_text())
+            except json.JSONDecodeError as e:
+                problems.append(f"ATTEMPT_CONTRACT_MALFORMED: {a.name}: {e}")
+            else:
+                if stored_c.get("void") is not False or stored_c.get("reasons"):
+                    problems.append(f"ATTEMPT_CONTRACT_ARTIFACT: {a.name} stored "
+                                    f"execution-contract.json records a Void, which "
+                                    f"contradicts the re-derived contract")
+        if sha_file(a / "prompt.txt") != EXPECTED_PROMPT_SHA:
+            problems.append(f"ATTEMPT_PROMPT_SHA: {a.name}")
+        # re-run the unchanged verifier against the archived log
+        r = subprocess.run(
+            [sys.executable, str(REPO / "scripts" / "check-instructions-loaded.py"),
+             "--verify", "--profile", str(profile),
+             "--log", str(a / "instructions-loaded.jsonl"),
+             "--worktree", str(worktree), "--settle", "0.1", "--timeout", "10"],
+            capture_output=True, text=True)
+        if r.returncode != 0:
+            problems.append(f"ATTEMPT_VERIFIER_EXIT: {a.name} re-verification exits "
+                            f"{r.returncode}, not 0")
+        vo = a / "verifier-output.txt"
+        if not vo.is_file():
+            problems.append(f"ATTEMPT_NO_VERIFIER_ARTIFACT: {a.name}")
+        else:
+            text = vo.read_text()
+            if "verifier exit=0" not in text or "all checks pass" not in text:
+                problems.append(f"ATTEMPT_VERIFIER_ARTIFACT: {a.name} stored "
+                                f"verifier-output.txt does not record a passing run, "
+                                f"which contradicts re-verification")
+        # re-derive the evidence and compare with what is stored
+        try:
+            fresh = EV.derive(a / "instructions-loaded.jsonl", worktree)
+        except EV.Invalid as e:
+            problems.append(f"ATTEMPT_LOG_INVALID: {a.name}: {e}")
+            continue
+        stored_p = a / "observed-sets.json"
+        if not stored_p.is_file():
+            problems.append(f"ATTEMPT_NO_OBSERVED_SETS: {a.name}")
+        else:
+            try:
+                stored = json.loads(stored_p.read_text())
+            except json.JSONDecodeError as e:
+                problems.append(f"ATTEMPT_OBSERVED_SETS_MALFORMED: {a.name}: {e}")
+                continue
+            if stored != fresh:
+                problems.append(f"ATTEMPT_OBSERVED_SETS_MISMATCH: {a.name} stored "
+                                f"evidence does not re-derive from the raw log")
+        prof = json.loads(profile.read_text())
+        if fresh["startup"] != sorted(prof["startup"]["required"]):
+            problems.append(f"ATTEMPT_STARTUP_SET: {a.name} does not match the profile")
+        want_lazy = {k: sorted(v["required"]) for k, v in prof["triggers"].items()}
+        if fresh["lazy_by_trigger"] != want_lazy:
+            problems.append(f"ATTEMPT_LAZY_SET: {a.name} does not match the profile")
+    return problems
+
+
 def build_receipt(attempts: list[pathlib.Path], worktree: pathlib.Path) -> dict:
     if len(attempts) != 2:
         raise SystemExit(f"REFUSED: a receipt binds exactly two attempts, got {len(attempts)}")
+    results = attempts[0].resolve().parent
+    problems = audit_attempts(attempts, results, worktree)
+    if problems:
+        raise SystemExit("REFUSED: " + "; ".join(problems))
+    import corrected_preflight_v2_evidence as EV
     per = []
     for a in attempts:
         _p, mh = write_manifest(a)
-        obs = a / "verifier-output.txt"
         per.append({
             "attempt": a.name,
             "attempt_manifest_sha256": mh,
             "instructions_loaded_sha256": sha_file(a / "instructions-loaded.jsonl"),
-            "verifier_evidence_sha256": sha_file(obs),
-            "observed_sets": json.loads((a / "observed-sets.json").read_text()),
+            "verifier_evidence_sha256": sha_file(a / "verifier-output.txt"),
+            "observed_sets": EV.derive(a / "instructions-loaded.jsonl", worktree),
         })
     head = subprocess.run(["git", "-C", str(worktree), "rev-parse", "HEAD"],
                           capture_output=True, text=True).stdout.strip()
@@ -267,20 +396,86 @@ def verify_receipt(receipt: pathlib.Path, worktree: pathlib.Path) -> list[str]:
     if r.get("worktree_commit") != head:
         problems.append("RECEIPT_STALE: worktree_commit no longer matches")
 
+    # --- nested attempt schema: exact fields, exact types, no aliases -------
+    seen_names, seen_manifests, seen_paths = set(), set(), set()
     root = receipt.parent
-    for a in atts:
-        d = root / str(a.get("attempt", ""))
-        if not d.is_dir():
-            problems.append(f"ATTEMPT_ABSENT: {a.get('attempt')}")
+    for i, a in enumerate(atts):
+        if not isinstance(a, dict):
+            problems.append(f"ATTEMPT_NOT_OBJECT: entry {i}")
             continue
+        missing = ATTEMPT_FIELDS - set(a)
+        extra = set(a) - ATTEMPT_FIELDS
+        for k in sorted(missing):
+            problems.append(f"ATTEMPT_FIELD_MISSING: entry {i}: {k}")
+        for k in sorted(extra):
+            problems.append(f"ATTEMPT_FIELD_EXTRA: entry {i}: {k}")
+        name = a.get("attempt")
+        if not isinstance(name, str) or not name:
+            problems.append(f"ATTEMPT_NAME_TYPE: entry {i}")
+            continue
+        if name in seen_names:
+            problems.append(f"ATTEMPT_DUPLICATE_NAME: {name} appears twice")
+        seen_names.add(name)
+        for key in ("attempt_manifest_sha256", "instructions_loaded_sha256",
+                    "verifier_evidence_sha256"):
+            v = a.get(key)
+            if not isinstance(v, str) or len(v) != 64:
+                problems.append(f"ATTEMPT_HASH_TYPE: entry {i}: {key} is not a sha256")
+        mh = a.get("attempt_manifest_sha256")
+        if isinstance(mh, str):
+            if mh in seen_manifests:
+                problems.append(f"ATTEMPT_DUPLICATE_MANIFEST: {name} reuses another "
+                                f"attempt's manifest hash -- two entries, one call")
+            seen_manifests.add(mh)
+        if not isinstance(a.get("observed_sets"), dict):
+            problems.append(f"ATTEMPT_OBSERVED_SETS_TYPE: entry {i}")
+
+        d = root / name
+        if not d.is_dir():
+            problems.append(f"ATTEMPT_ABSENT: {name}")
+            continue
+        real = str(d.resolve())
+        if real in seen_paths:
+            problems.append(f"ATTEMPT_ALIASED: {name} resolves to an already-bound "
+                            f"directory")
+        seen_paths.add(real)
+        if d.is_symlink():
+            problems.append(f"ATTEMPT_SYMLINK: {name}")
         problems += verify_manifest(d)
-        m = (d / MANIFEST_NAME)
-        if m.is_file() and sha_bytes(m.read_bytes()) != a.get("attempt_manifest_sha256"):
-            problems.append(f"ATTEMPT_MANIFEST_SHA: {d.name} no longer matches the receipt")
+        m = d / MANIFEST_NAME
+        if m.is_file() and sha_bytes(m.read_bytes()) != mh:
+            problems.append(f"ATTEMPT_MANIFEST_SHA: {name} no longer matches the receipt")
         for key, rel in (("instructions_loaded_sha256", "instructions-loaded.jsonl"),
                          ("verifier_evidence_sha256", "verifier-output.txt")):
             if sha_file(d / rel) != a.get(key):
-                problems.append(f"ATTEMPT_ARTIFACT_SHA: {d.name}/{rel}")
+                problems.append(f"ATTEMPT_ARTIFACT_SHA: {name}/{rel}")
+        # observed_sets is a CLAIM: re-derive it from the raw log and compare.
+        import corrected_preflight_v2_evidence as EV
+        try:
+            fresh = EV.derive(d / "instructions-loaded.jsonl", worktree)
+        except EV.Invalid as e:
+            problems.append(f"ATTEMPT_LOG_INVALID: {name}: {e}")
+        else:
+            if a.get("observed_sets") != fresh:
+                problems.append(f"ATTEMPT_OBSERVED_SETS_FORGED: {name} bound sets do "
+                                f"not re-derive from the raw log")
+    if sorted(seen_names) != CANONICAL_ATTEMPTS:
+        problems.append(f"ATTEMPTS_NONCANONICAL: {sorted(seen_names)} != {CANONICAL_ATTEMPTS}")
+    if [a.get("attempt") for a in atts if isinstance(a, dict)] != CANONICAL_ATTEMPTS:
+        problems.append("ATTEMPTS_ORDER: entries must be in canonical order")
+    if r.get("confirmatory_preflight") is not True:
+        problems.append("RECEIPT_CONFIRMATORY_FLAG: confirmatory_preflight must be "
+                        "exactly boolean true")
+
+    # The same semantic audit the writer runs, re-run at USE time. Hash equality
+    # only proves an artifact has not changed since it was bound; it says nothing
+    # about whether that artifact says PASS. A receipt whose attempts were
+    # tampered with and re-manifested would otherwise verify clean.
+    dirs = [root / a["attempt"] for a in atts
+            if isinstance(a, dict) and isinstance(a.get("attempt"), str)
+            and (root / a["attempt"]).is_dir()]
+    if len(dirs) == 2:
+        problems += audit_attempts(dirs, root, worktree)
     return problems
 
 
