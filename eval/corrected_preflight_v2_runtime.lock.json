@@ -1,0 +1,11 @@
+{
+  "schema_version": "1.0.0",
+  "note": "Corrected-preflight-v2 runtime lock. Enforced before the first call, after every call, and before scoring and recording. Disjoint from the production and diagnostic locks.",
+  "runtime_identity": {
+    "eval/run_corrected_preflight_v2.sh": "77d578c620c2a430921d8fb3b436282367bab8c81e1e42224d07da8a612bf6e9",
+    "eval/corrected_preflight_v2_contract.py": "39edbe30be62bb98db607f8eb7a9302e768a06790fd7029ba5fdaeff75011a31",
+    "eval/corrected_preflight_v2_receipt.py": "987511756ec63e32c88978fd760368728ab774507976f35381bbcb8704b33deb",
+    "eval/corrected_preflight_v2_gate.py": "800e7ef06b5f9b0d8c53437d148d6c2e144c356e50722f4b5969ed5a7b716095",
+    "eval/corrected_preflight_v2_runtime.py": "3ec090808edf185190b124baba2710305518865e8b75ab950a9c0c0064854dc4"
+  }
+}

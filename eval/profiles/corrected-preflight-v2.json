@@ -1,0 +1,52 @@
+{
+  "schema_version": "3.0.0",
+  "profile_id": "corrected-preflight-v2",
+  "mode": "integration-probe",
+  "arm": "baseline",
+  "stratum": "probe",
+  "description": "Corrected rule-loading preflight v2 (execution amendment 3). Derived from production.json by removing ONLY the confounded .claude/rules/quality-gates.md trigger and changing identifying metadata. The one-Read prompt never reads a .claude/rules file, and integration-probe mode requires every registered trigger to be exercised, so a profile registering that trigger cannot score this prompt. The startup set, the eight-rule scripts/R/03_analyze.R expectation, the forbidden rules and the unregistered_trigger_policy are unchanged.",
+  "rules_dir": ".claude/rules",
+  "startup": {
+    "required": [
+      "meta-governance.md",
+      "orchestrator-protocol.md",
+      "plan-first-workflow.md",
+      "prompt-shaping.md",
+      "session-logging.md"
+    ],
+    "forbidden": [
+      "cross-artifact-review.md"
+    ]
+  },
+  "unconditional": {
+    "meta-governance.md": "Governs what may be committed to a template repo vs kept local. Applies before any file is touched, so it cannot be path-triggered.",
+    "orchestrator-protocol.md": "Defines the fan-out/reduce/judge runtime that skills compose. Applies when a skill runs, which is not a file-read event.",
+    "plan-first-workflow.md": "Decides whether to enter plan mode, i.e. before any file is read.",
+    "prompt-shaping.md": "A standing habit applied to the incoming request itself, before tools.",
+    "session-logging.md": "Triggers on session events (plan approval, corrections, wrap-up), not on file paths."
+  },
+  "global_forbidden": [
+    "cross-artifact-review.md"
+  ],
+  "lazy_forbidden": [],
+  "lazy_required": {},
+  "expected_paths": {},
+  "unregistered_trigger_policy": "fail",
+  "triggers": {
+    "scripts/R/03_analyze.R": {
+      "required": [
+        "content-invariants.md",
+        "inference-robustness.md",
+        "knowledge-base-template.md",
+        "orchestrator-research.md",
+        "quality-gates.md",
+        "r-code-conventions.md",
+        "replication-protocol.md",
+        "tikz-measurement.md"
+      ],
+      "forbidden": [
+        "cross-artifact-review.md"
+      ]
+    }
+  }
+}

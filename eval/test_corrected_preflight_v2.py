@@ -1,0 +1,673 @@
+#!/usr/bin/env python3
+"""
+test_corrected_preflight_v2.py — static and stub tests for the corrected preflight.
+
+    python3 eval/test_corrected_preflight_v2.py
+
+**No model request. No network call.** Every end-to-end case shadows `claude` on
+PATH with a stub emitting a canned transcript and a canned InstructionsLoaded
+log, so each guard, scoring and receipt path runs without a session.
+
+The sentinel token is exported into stub runs and asserted absent from every
+stream and every written file.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+REPO = pathlib.Path(__file__).resolve().parent.parent
+ARCHIVE = REPO.parent / "claude-code-audit-archive"
+RUNNER = REPO / "eval" / "run_corrected_preflight_v2.sh"
+PROFILE = REPO / "eval" / "profiles" / "corrected-preflight-v2.json"
+PRODUCTION = REPO / "eval" / "profiles" / "production.json"
+PIN = REPO / "eval" / "execution_pin.json"
+TOKEN_VAR = "CLAUDE_CODE_OAUTH_TOKEN"
+SENTINEL = "synthetic-not-a-real-token"
+TEST_MODE = "synthetic-suite-only-not-a-live-run"
+OK, FAIL, VOID, REFUSED = 0, 1, 3, 9
+
+PROMPT_SHA = "a1544693302621f8525ad5633bcd31208c6dde533506b5cda38133b5ec3d8fee"
+PROFILE_SHA = "6f80cf6d82f77aaae146e3c8e16ebaae0f5a54d9c7618305301d8add8eb48109"
+SOURCE_SHA = "71be2c23530de7ded69b8eb45c8fdac9ec002d2c74e92cffe4b0920dc5b10a49"
+DERIVATION_SHA = "8e1f1117262e355d9c85eb9b0ba9eddcc81a2be5a0425ab655c0381619a93ef8"
+AMEND3_SHA = "dfb430397cc84d06a53b2feea622884d855f9446771ecae676a2b08f22fda751"
+
+STARTUP = ["meta-governance", "orchestrator-protocol", "plan-first-workflow",
+           "prompt-shaping", "session-logging"]
+EIGHT = ["content-invariants", "inference-robustness", "knowledge-base-template",
+         "orchestrator-research", "quality-gates", "r-code-conventions",
+         "replication-protocol", "tikz-measurement"]
+
+sys.path.insert(0, str(REPO / "eval"))
+import corrected_preflight_v2_runtime as CPR      # noqa: E402
+import corrected_preflight_v2_receipt as CPRCPT   # noqa: E402
+import corrected_preflight_v2_gate as CPGATE      # noqa: E402
+import corrected_preflight_v2_contract as CPC     # noqa: E402
+import probe_contract                             # noqa: E402
+
+CASES: list[tuple[str, object]] = []
+def case(name, fn): CASES.append((name, fn))
+
+SRC = RUNNER.read_text(encoding="utf-8")
+CODE = "\n".join(l for l in SRC.splitlines() if not l.lstrip().startswith("#"))
+
+
+# ---------- static: identity, secrets, overrides -----------------------------
+
+for _label, _rx in [
+    ("ps invocation", re.compile(r"(?<![A-Za-z_])ps\s+(-|e?ww)")),
+    ("sysctl", re.compile(r"\bsysctl\b")),
+    ("keychain", re.compile(r"\bsecurity\s+find|\bKeychain\b", re.I)),
+    ("pbpaste", re.compile(r"\bpbpaste\b")),
+    ("parent-process probing", re.compile(r"\bPPID\b|/proc/\d")),
+    ("credential file read", re.compile(r"credentials\.json")),
+    ("environment listing", re.compile(r"^\s*(env|printenv)\s*(\||>|$)", re.M)),
+    ("token as argv", re.compile(r"--[a-z-]*token[a-z-]*[= ]")),
+]:
+    case(f"STATIC runner contains no {_label}", (lambda rx=_rx: rx.search(CODE) is None))
+
+def _token_presence_only() -> bool:
+    """The variable may be NAMED in prose; it may only be EXPANDED as
+    ${VAR:+set}. Any other expansion could reach a log or argv."""
+    for m in re.finditer(re.escape(TOKEN_VAR), CODE):
+        line = CODE.splitlines()[CODE[:m.start()].count("\n")]
+        if "${%s:+set}" % TOKEN_VAR in line:
+            continue
+        if re.search(r'"?\$\{?%s' % re.escape(TOKEN_VAR), line):
+            return False
+    return True
+
+
+case("STATIC the token is only ever EXPANDED as ${VAR:+set}", _token_presence_only)
+case("STATIC the runner takes no arguments", lambda: "[ $# -eq 0 ]" in CODE)
+case("STATIC call count is a constant with no override",
+     lambda: re.search(r"^CALLS=2\b", CODE, re.M) and not re.search(r"CALLS=\$\{[^}]*CALLS", CODE))
+case("STATIC verifier exits are handled distinctly (0/1/3/other)",
+     lambda: all(k in CODE for k in ("0) PASSED=", "1) die_fail", "3) die_void",
+                                     "*) die_void")))
+case("STATIC scoring uses check-instructions-loaded.py with the corrected profile",
+     lambda: "check-instructions-loaded.py" in CODE and '--profile "$PROFILE"' in CODE)
+case("STATIC the diagnostic classifier is NOT used for scoring",
+     lambda: "diagnostic_classify" not in CODE)
+case("STATIC no bespoke set comparison decides PASS/FAIL",
+     lambda: "observed-sets.json" in CODE and CODE.index("check-instructions-loaded.py")
+             < CODE.index("PASSED=$((PASSED+1))"))
+case("STATIC call 2 runs only after call 1 PASSes (die_fail/die_void exit the loop)",
+     lambda: CODE.index("die_fail") < CODE.index("cumulative spend"))
+case("STATIC the claim is a bare mkdir taken before attempt allocation",
+     lambda: 'mkdir "$RESULTS/$CLAIM_NAME"' in CODE
+             and CODE.index('mkdir "$RESULTS/$CLAIM_NAME"') < CODE.index('mkdir "$OUT"'))
+case("STATIC attempts are created with a bare mkdir, never -p",
+     lambda: 'mkdir "$OUT"' in CODE and 'mkdir -p "$OUT"' not in CODE)
+case("STATIC the claim is never removed automatically",
+     lambda: not re.search(r"(rm\s+-r?f?\s+.*CLAIM|rmdir.*CLAIM|trap\b)", CODE))
+case("STATIC only the corrected receipt name may be written",
+     lambda: "CORRECTED-PREFLIGHT-V2-PASS-RECEIPT.json" in SRC
+             and "PASS-RECEIPT.json" not in CODE.replace(
+                 "CORRECTED-PREFLIGHT-V2-PASS-RECEIPT.json", ""))
+case("STATIC the runner verifies the prompt hash before calling",
+     lambda: PROMPT_SHA in SRC and CODE.index(PROMPT_SHA) < CODE.index("claude --print"))
+
+OVERRIDES = ["PROBE_PIN", "PROBE_LOCK", "PROBE_BASE", "PROBE_RESULTS",
+             "PROBE_WALLCLOCK", "PROBE_SETTLE", "PROBE_SETTLE_CEILING",
+             "CPF2_RESULTS", "CPF2_PROFILE", "CPF2_CALLS"]
+
+
+def _live_override(var) -> bool:
+    env = {k: v for k, v in os.environ.items() if k not in OVERRIDES}
+    env.pop("PROBE_TEST_MODE", None)
+    env[var] = "x"; env[TOKEN_VAR] = SENTINEL
+    r = subprocess.run(["bash", str(RUNNER)], capture_output=True, text=True, env=env)
+    return r.returncode == REFUSED and var in r.stderr and SENTINEL not in (r.stdout + r.stderr)
+
+
+for _v in OVERRIDES:
+    case(f"OVERRIDE a live run with {_v} REFUSES", (lambda v=_v: _live_override(v)))
+
+
+# ---------- profile installation and parity ----------------------------------
+
+case("PROFILE the installed public copy matches the registered hash",
+     lambda: hashlib.sha256(PROFILE.read_bytes()).hexdigest() == PROFILE_SHA)
+case("PROFILE it is byte-identical to the archived design input",
+     lambda: PROFILE.read_bytes() == (
+         ARCHIVE / "design-inputs/corrected-preflight-v2/corrected-preflight-v2.profile.json"
+     ).read_bytes())
+case("PROFILE production.json is untouched",
+     lambda: hashlib.sha256(PRODUCTION.read_bytes()).hexdigest() == SOURCE_SHA)
+case("PROFILE exactly one registered trigger, mode integration-probe",
+     lambda: (lambda p: list(p["triggers"]) == ["scripts/R/03_analyze.R"]
+              and p["mode"] == "integration-probe"
+              and p["unregistered_trigger_policy"] == "fail")(json.loads(PROFILE.read_text())))
+case("PROFILE the eight-rule R expectation includes quality-gates.md",
+     lambda: json.loads(PROFILE.read_text())["triggers"]["scripts/R/03_analyze.R"]["required"]
+             == json.loads(PRODUCTION.read_text())["triggers"]["scripts/R/03_analyze.R"]["required"])
+
+
+# ---------- fixtures ----------------------------------------------------------
+
+def _wt(tmp) -> pathlib.Path:
+    wt = tmp / "base" / "production"
+    (wt / ".claude" / "rules").mkdir(parents=True, exist_ok=True)
+    (wt / ".claude" / "settings.json").write_bytes((REPO / "eval" / "settings.eval.json").read_bytes())
+    (wt / "scripts" / "R").mkdir(parents=True, exist_ok=True)
+    (wt / "scripts" / "R" / "03_analyze.R").write_text("# f\n")
+    for r in STARTUP + EIGHT + ["cross-artifact-review"]:
+        (wt / ".claude" / "rules" / f"{r}.md").write_text("# f\n")
+    subprocess.run(["git", "-C", str(wt), "init", "-q"], check=True)
+    subprocess.run(["git", "-C", str(wt), "add", "."], check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(wt), "-c", "user.email=t@t", "-c", "user.name=t",
+                    "commit", "-qm", "b"], check=True, capture_output=True)
+    return wt
+
+
+def _stub(rules=None, reads=None, final="PROBE COMPLETE", cost="0.25",
+          rc=0, no_log=False, model="claude-opus-5") -> str:
+    rules = EIGHT if rules is None else rules
+    reads = ["scripts/R/03_analyze.R"] if reads is None else reads
+    log = "" if no_log else (
+        "".join(f'echo "{{\\"file_path\\":\\"$WT/.claude/rules/{r}.md\\",'
+                f'\\"load_reason\\":\\"session_start\\"}}" >> "$LOG"\n' for r in STARTUP)
+        + "".join(f'echo "{{\\"file_path\\":\\"$WT/.claude/rules/{r}.md\\",'
+                  f'\\"load_reason\\":\\"path_glob_match\\",'
+                  f'\\"trigger_file_path\\":\\"$WT/scripts/R/03_analyze.R\\"}}" >> "$LOG"\n'
+                  for r in rules))
+    tool = ",".join('{"type":"tool_use","name":"Read","input":{"file_path":"%s"}}' % p
+                    for p in reads)
+    return f"""#!/usr/bin/env bash
+if [ "${{1:-}}" = "--version" ]; then echo "%(ver)s (Claude Code)"; exit 0; fi
+LOG="$CLAUDE_EVAL_LOG_DIR/instructions-loaded-$CLAUDE_EVAL_RUN_ID.jsonl"
+mkdir -p "$CLAUDE_EVAL_LOG_DIR"
+{log}cat <<JSON
+{{"type":"system","subtype":"init","model":"{model}"}}
+{{"type":"assistant","request_id":"r1","message":{{"model":"{model}","content":[{tool}]}}}}
+{{"type":"assistant","request_id":"r1","message":{{"model":"{model}","content":[{{"type":"text","text":"{final}"}}]}}}}
+{{"type":"result","subtype":"success","is_error":false,"result":"{final}","num_turns":2,"total_cost_usd":{cost}}}
+JSON
+exit {rc}
+"""
+
+
+def _env(tmp, stub_text=None, ver=None, token=True) -> dict:
+    bindir = tmp / "bin"; bindir.mkdir(parents=True, exist_ok=True)
+    s = bindir / "claude"
+    s.write_text((stub_text or _stub()) % {"ver": ver or "9.9.9"})
+    s.chmod(0o755)
+    real_pin = json.loads(PIN.read_text())
+    pin = dict(real_pin)
+    pin["claude_version_number"] = ver or "9.9.9"
+    pin["sha256"] = hashlib.sha256(s.read_bytes()).hexdigest()
+    (tmp / "pin.json").write_text(json.dumps(pin))
+    wt = tmp / "base" / "production"
+    head = subprocess.run(["git", "-C", str(wt), "rev-parse", "HEAD"],
+                          capture_output=True, text=True).stdout.strip()
+    canon = (REPO / "eval" / "settings.eval.json").read_bytes()
+    import probe_gate
+    (tmp / "lock.json").write_text(json.dumps({
+        "bases": {"production": {"commit": head}},
+        "settings_sha256": hashlib.sha256(canon).hexdigest(),
+        "profiles": {"production": hashlib.sha256(PRODUCTION.read_bytes()).hexdigest()},
+        "verifier_identity": probe_gate.verifier_identity(),
+        "runtime_identity": probe_gate.runtime_identity(),
+        "settings_canonical_sha256": hashlib.sha256(canon).hexdigest(),
+        "claude_version": real_pin["claude_version_number"],
+        "claude_sha256": real_pin["sha256"]}))
+    e = dict(os.environ)
+    e["PATH"] = f"{bindir}:{e['PATH']}"
+    e["PROBE_TEST_MODE"] = TEST_MODE
+    e["PROBE_PIN"] = str(tmp / "pin.json"); e["PROBE_LOCK"] = str(tmp / "lock.json")
+    e["PROBE_BASE"] = str(tmp / "base")
+    e["CPF2_RESULTS"] = str(tmp / "base" / "corrected-preflight-v2")
+    e["PROBE_SETTLE"] = "0.2"; e["PROBE_SETTLE_CEILING"] = "8"; e["PROBE_WALLCLOCK"] = "60"
+    e["WT"] = str(wt)
+    if token: e[TOKEN_VAR] = SENTINEL
+    else: e.pop(TOKEN_VAR, None)
+    return e
+
+
+def _run(env, tmp): return subprocess.run(["bash", str(RUNNER)], capture_output=True,
+                                          text=True, env=env, cwd=str(tmp))
+def _res(tmp): return tmp / "base" / "corrected-preflight-v2"
+def _atts(tmp):
+    d = _res(tmp)
+    return sorted(d.glob("attempt-*")) if d.exists() else []
+def _receipt(tmp): return _res(tmp) / CPRCPT.RECEIPT_NAME
+
+
+# ---------- end-to-end --------------------------------------------------------
+
+def _two_pass() -> bool:
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td); _wt(tmp)
+        r = _run(_env(tmp), tmp)
+        return (r.returncode == OK and len(_atts(tmp)) == 2
+                and _receipt(tmp).is_file()
+                and len(list(_res(tmp).rglob(CPRCPT.RECEIPT_NAME))) == 1
+                and all((a / "VERDICT.txt").read_text().strip() == "PASS" for a in _atts(tmp)))
+
+
+case("E2E ideal call 1 PASS then call 2 PASS creates exactly one receipt", _two_pass)
+
+
+def _call1_fail() -> bool:
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td); _wt(tmp)
+        short = [r for r in EIGHT if r != "quality-gates"]
+        r = _run(_env(tmp, _stub(rules=short)), tmp)
+        return (r.returncode == FAIL and len(_atts(tmp)) == 1
+                and not _receipt(tmp).exists()
+                and (_atts(tmp)[0] / "VERDICT.txt").read_text().strip() == "FAIL")
+
+
+case("E2E a valid call-1 FAIL stops after one call and writes no receipt", _call1_fail)
+
+
+def _call1_void() -> bool:
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td); _wt(tmp)
+        r = _run(_env(tmp, _stub(final="WRONG")), tmp)
+        return (r.returncode == VOID and len(_atts(tmp)) == 1
+                and not _receipt(tmp).exists() and "NO preflight verdict" in r.stdout)
+
+
+case("E2E a call-1 Void stops with no verdict and no receipt", _call1_void)
+
+
+def _second_call_bad(stub_second) -> tuple[int, int, bool]:
+    """Call 1 ideal, call 2 perturbed, by swapping the stub between calls."""
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td); _wt(tmp)
+        e = _env(tmp)
+        bindir = pathlib.Path(e["PATH"].split(":")[0])
+        wrapper = bindir / "claude"
+        good = (_stub() % {"ver": "9.9.9"})
+        bad = (stub_second % {"ver": "9.9.9"})
+        marker = tmp / "call2"
+        wrapper.write_text("#!/usr/bin/env bash\n"
+                           'if [ "${1:-}" = "--version" ]; then echo "9.9.9 (Claude Code)"; exit 0; fi\n'
+                           f'if [ -e "{marker}" ]; then exec bash "{bindir}/bad.sh" "$@"; fi\n'
+                           f'touch "{marker}"; exec bash "{bindir}/good.sh" "$@"\n')
+        wrapper.chmod(0o755)
+        (bindir / "good.sh").write_text(good); (bindir / "bad.sh").write_text(bad)
+        # the pin must hash the wrapper, which is what `claude` resolves to
+        pin = json.loads(pathlib.Path(e["PROBE_PIN"]).read_text())
+        pin["sha256"] = hashlib.sha256(wrapper.read_bytes()).hexdigest()
+        pathlib.Path(e["PROBE_PIN"]).write_text(json.dumps(pin))
+        r = _run(e, tmp)
+        return r.returncode, len(_atts(tmp)), _receipt(tmp).exists()
+
+
+case("E2E call 1 PASS then call 2 FAIL creates no receipt",
+     lambda: _second_call_bad(_stub(rules=[r for r in EIGHT if r != "quality-gates"]))
+             == (FAIL, 2, False))
+
+case("E2E call 1 PASS then call 2 Void creates no receipt",
+     lambda: _second_call_bad(_stub(final="WRONG")) == (VOID, 2, False))
+
+
+def _no_log_void() -> bool:
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td); _wt(tmp)
+        r = _run(_env(tmp, _stub(no_log=True)), tmp)
+        return r.returncode == VOID and not _receipt(tmp).exists()
+
+
+case("E2E a missing source log is Void (settlement), no receipt", _no_log_void)
+
+
+def _rule_read_void() -> bool:
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td); _wt(tmp)
+        r = _run(_env(tmp, _stub(reads=["scripts/R/03_analyze.R",
+                                        ".claude/rules/quality-gates.md"])), tmp)
+        a = _atts(tmp)
+        return (r.returncode == VOID and len(a) == 1
+                and "CPF2_FORBIDDEN_RULE_READ" in (a[0] / "VOID-REASONS.txt").read_text())
+
+
+case("E2E an explicit quality-gates.md Read is VOID", _rule_read_void)
+
+case("CONTRACT reading any .claude/rules file is VOID",
+     lambda: any(x.startswith("CPF2_FORBIDDEN_RULE_READ") for x in
+                 CPC.check(_mk_stream(), 0, False)[0]))
+
+
+def _mk_stream():
+    d = pathlib.Path(tempfile.mkdtemp())
+    ev = [{"type": "system", "subtype": "init", "model": "claude-opus-5"},
+          {"type": "assistant", "request_id": "r", "message": {"model": "claude-opus-5",
+           "content": [{"type": "tool_use", "name": "Read",
+                        "input": {"file_path": "scripts/R/03_analyze.R"}},
+                       {"type": "tool_use", "name": "Read",
+                        "input": {"file_path": ".claude/rules/summary-parity.md"}}]}},
+          {"type": "assistant", "request_id": "r", "message": {"model": "claude-opus-5",
+           "content": [{"type": "text", "text": "PROBE COMPLETE"}]}},
+          {"type": "result", "subtype": "success", "is_error": False,
+           "result": "PROBE COMPLETE", "num_turns": 2, "total_cost_usd": 0.2}]
+    p = d / "s.jsonl"; p.write_text("".join(json.dumps(e) + "\n" for e in ev))
+    return p
+
+
+def _sentinel_absent() -> bool:
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td); _wt(tmp)
+        r = _run(_env(tmp), tmp)
+        blob = r.stdout + r.stderr
+        for p in (tmp / "base").rglob("*"):
+            if p.is_file():
+                try: blob += p.read_text(errors="replace")
+                except OSError: pass
+        return SENTINEL not in blob
+
+
+case("E2E the sentinel token appears in no stream and no written file", _sentinel_absent)
+
+case("E2E no token REFUSES with no attempt",
+     lambda: (lambda tmp: None)(None) or _no_token())
+
+
+def _no_token() -> bool:
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td); _wt(tmp)
+        r = _run(_env(tmp, token=False), tmp)
+        return r.returncode == REFUSED and not _atts(tmp) and not (_res(tmp)).exists()
+
+
+def _sequential_rerun() -> bool:
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td); _wt(tmp)
+        r1 = _run(_env(tmp), tmp)
+        before = {p: p.read_bytes() for p in (tmp / "base").rglob("*") if p.is_file()}
+        r2 = _run(_env(tmp), tmp)
+        after = {p: p.read_bytes() for p in (tmp / "base").rglob("*") if p.is_file()}
+        return (r1.returncode == OK and r2.returncode == REFUSED
+                and "already claimed" in r2.stdout and after == before)
+
+
+case("AUTH a sequential rerun is REFUSED and changes no byte", _sequential_rerun)
+
+
+def _concurrent() -> bool:
+    slow = _stub().replace('LOG="$CLAUDE_EVAL_LOG_DIR', 'sleep 1\nLOG="$CLAUDE_EVAL_LOG_DIR')
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td); _wt(tmp)
+        e = _env(tmp, slow)
+        procs = [subprocess.Popen(["bash", str(RUNNER)], env=e, cwd=str(tmp),
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                  text=True) for _ in range(2)]
+        outs = [p.communicate() for p in procs]
+        codes = [p.returncode for p in procs]
+        return (sorted(codes) == [OK, REFUSED] and len(_atts(tmp)) == 2
+                and len(list(_res(tmp).rglob(CPRCPT.RECEIPT_NAME))) == 1)
+
+
+case("AUTH concurrent launches yield exactly one owner and one receipt", _concurrent)
+
+
+def _attempt_collision() -> bool:
+    """A pre-created attempt-001 must make allocation refuse, not overwrite."""
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td); _wt(tmp)
+        e = _env(tmp)
+        res = _res(tmp); (res / "attempt-001").mkdir(parents=True)
+        sentinel = res / "attempt-001" / "keep.txt"; sentinel.write_text("keep\n")
+        before = sentinel.read_bytes()
+        r = _run(e, tmp)
+        # the claim guard fires first (results root already exists with an attempt)
+        return r.returncode in (REFUSED, VOID) and sentinel.read_bytes() == before
+
+
+case("AUTH a pre-existing attempt is never written into", _attempt_collision)
+
+
+# ---------- manifests ---------------------------------------------------------
+
+def _manifest_case(mutate) -> bool:
+    with tempfile.TemporaryDirectory() as td:
+        a = pathlib.Path(td) / "attempt-001"; a.mkdir()
+        (a / "one.txt").write_text("alpha\n")
+        (a / "sub").mkdir(); (a / "sub" / "two.txt").write_text("beta\n")
+        CPRCPT.write_manifest(a)
+        if CPRCPT.verify_manifest(a):
+            return False
+        mutate(a)
+        return bool(CPRCPT.verify_manifest(a))
+
+
+case("MANIFEST an unmutated attempt verifies clean", lambda: _manifest_case(lambda a: None) is False)
+case("MANIFEST mutating an artifact invalidates verification",
+     lambda: _manifest_case(lambda a: (a / "one.txt").write_text("changed\n")))
+case("MANIFEST adding an artifact invalidates verification",
+     lambda: _manifest_case(lambda a: (a / "new.txt").write_text("x\n")))
+case("MANIFEST deleting an artifact invalidates verification",
+     lambda: _manifest_case(lambda a: (a / "one.txt").unlink()))
+
+
+def _manifest_properties() -> bool:
+    with tempfile.TemporaryDirectory() as td:
+        a = pathlib.Path(td) / "attempt-001"; a.mkdir()
+        for n in ("b.txt", "a.txt", "C.txt"):
+            (a / n).write_text(n)
+        p, h = CPRCPT.write_manifest(a)
+        m = json.loads(p.read_text())
+        paths = [e["path"] for e in m["entries"]]
+        return (paths == sorted(paths, key=lambda s: s.encode())
+                and CPRCPT.MANIFEST_NAME not in paths
+                and h == hashlib.sha256(p.read_bytes()).hexdigest())
+
+
+case("MANIFEST excludes itself, sorts bytewise, and hashes its own bytes",
+     _manifest_properties)
+
+
+# ---------- receipt and gate --------------------------------------------------
+
+def _built(tmp):
+    """Run to a PASS and return (results dir, worktree)."""
+    _wt(tmp)
+    _run(_env(tmp), tmp)
+    return _res(tmp), tmp / "base" / "production"
+
+
+def _receipt_case(mutate) -> bool:
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td); res, wt = _built(tmp)
+        rp = res / CPRCPT.RECEIPT_NAME
+        if not rp.is_file():
+            return False
+        if CPRCPT.verify_receipt(rp, wt):
+            return False                       # must be valid before mutation
+        mutate(rp, res)
+        return bool(CPRCPT.verify_receipt(rp, wt))
+
+
+def _edit(rp, fn):
+    d = json.loads(rp.read_text()); fn(d)
+    rp.write_bytes(CPRCPT.canonical_dump(d))
+
+
+case("RECEIPT a fresh receipt verifies clean", lambda: _receipt_case(lambda rp, res: None) is False)
+case("RECEIPT a mutated bound field is rejected",
+     lambda: _receipt_case(lambda rp, res: _edit(rp, lambda d: d.update(
+         {"corrected_profile_sha256": "f" * 64}))))
+case("RECEIPT a missing field is rejected",
+     lambda: _receipt_case(lambda rp, res: _edit(rp, lambda d: d.pop("prompt_sha256"))))
+case("RECEIPT an extra field is rejected",
+     lambda: _receipt_case(lambda rp, res: _edit(rp, lambda d: d.update({"extra": 1}))))
+case("RECEIPT one attempt instead of two is rejected",
+     lambda: _receipt_case(lambda rp, res: _edit(rp, lambda d: d.__setitem__(
+         "attempts", d["attempts"][:1]))))
+case("RECEIPT three attempts is rejected",
+     lambda: _receipt_case(lambda rp, res: _edit(rp, lambda d: d.__setitem__(
+         "attempts", d["attempts"] + [d["attempts"][0]]))))
+case("RECEIPT a mutated attempt artifact is rejected",
+     lambda: _receipt_case(lambda rp, res: (res / "attempt-001" / "prompt.txt").write_text("x")))
+case("RECEIPT a wrong receipt_type is rejected",
+     lambda: _receipt_case(lambda rp, res: _edit(rp, lambda d: d.update(
+         {"receipt_type": "exploratory"}))))
+
+
+def _gate_open() -> bool:
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td); res, wt = _built(tmp)
+        return CPGATE.check("x1-baseline", wt, res) == []
+
+
+case("GATE a valid corrected receipt opens the gate", _gate_open)
+
+
+def _gate_case(mutate) -> bool:
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td); res, wt = _built(tmp)
+        if CPGATE.check("x1-baseline", wt, res):
+            return False
+        mutate(res)
+        return bool(CPGATE.check("x1-baseline", wt, res))
+
+
+case("GATE the original PASS-RECEIPT.json cannot open it",
+     lambda: _gate_case(lambda res: ((res / CPRCPT.RECEIPT_NAME).unlink(),
+                                     (res / "PASS-RECEIPT.json").write_text("{}"))))
+case("GATE a bare PASSED file cannot open it",
+     lambda: _gate_case(lambda res: ((res / CPRCPT.RECEIPT_NAME).unlink(),
+                                     (res / "PASSED").write_text(""))))
+case("GATE an exploratory observation.json cannot open it",
+     lambda: _gate_case(lambda res: ((res / CPRCPT.RECEIPT_NAME).unlink(),
+                                     (res / "observation.json").write_text("{}"))))
+case("GATE a malformed receipt cannot open it",
+     lambda: _gate_case(lambda res: (res / CPRCPT.RECEIPT_NAME).write_text("{not json")))
+case("GATE with no receipt at all, X1 stays LOCKED",
+     lambda: _gate_case(lambda res: (res / CPRCPT.RECEIPT_NAME).unlink()))
+
+
+# ---------- scoring separation -----------------------------------------------
+
+def _profile_score(profile: pathlib.Path, rules) -> int:
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td); wt = _wt(tmp)
+        rows = [{"file_path": str(wt / ".claude/rules" / f"{r}.md"),
+                 "load_reason": "session_start"} for r in STARTUP]
+        rows += [{"file_path": str(wt / ".claude/rules" / f"{r}.md"),
+                  "load_reason": "path_glob_match",
+                  "trigger_file_path": str(wt / "scripts/R/03_analyze.R")} for r in rules]
+        log = tmp / "l.jsonl"
+        log.write_text("".join(json.dumps(r) + "\n" for r in rows))
+        return subprocess.run(
+            [sys.executable, str(REPO / "scripts" / "check-instructions-loaded.py"),
+             "--verify", "--profile", str(profile), "--log", str(log),
+             "--worktree", str(wt), "--settle", "0.1", "--timeout", "5"],
+            capture_output=True, text=True).returncode
+
+
+case("SCORE the production profile CANNOT pass the one-Read ideal fixture",
+     lambda: _profile_score(PRODUCTION, EIGHT) == 1)
+case("SCORE the corrected profile passes the ideal fixture",
+     lambda: _profile_score(PROFILE, EIGHT) == 0)
+case("SCORE the corrected profile FAILS when quality-gates.md is missing",
+     lambda: _profile_score(PROFILE, [r for r in EIGHT if r != "quality-gates"]) == 1)
+
+case("SCORE the diagnostic classifier cannot substitute (it emits no verdict)",
+     lambda: (lambda m: "verify" not in m and "PASS" not in m)(
+         (REPO / "eval" / "diagnostic_classify.py").read_text().split('"""')[2]))
+
+
+# ---------- design constants and drift ---------------------------------------
+
+case("DESIGN registered constants match the archive",
+     lambda: CPRCPT.check_design_constants(CPRCPT.design_identities()) == [])
+
+for _k, _label in [("corrected_profile_sha256", "profile"),
+                   ("source_production_profile_sha256", "source profile"),
+                   ("derivation_record_sha256", "derivation record"),
+                   ("amendment_3_sha256", "amendment 3")]:
+    case(f"DESIGN {_label} drift is detected",
+         (lambda k=_k: any(x.startswith("DESIGN_DRIFT") for x in
+                           CPRCPT.check_design_constants(
+                               {**CPRCPT.design_identities(), k: "f" * 64}))))
+
+case("RUNTIME the pinned set is exactly the five executable components",
+     lambda: set(CPR.PINNED) == {
+         "eval/run_corrected_preflight_v2.sh", "eval/corrected_preflight_v2_contract.py",
+         "eval/corrected_preflight_v2_receipt.py", "eval/corrected_preflight_v2_gate.py",
+         "eval/corrected_preflight_v2_runtime.py"})
+case("RUNTIME the live lock matches the live files", lambda: CPR.verify()[0] == [])
+case("RUNTIME it pins itself", lambda: "eval/corrected_preflight_v2_runtime.py" in CPR.PINNED)
+
+
+def _runtime_drift(rel) -> bool:
+    with tempfile.TemporaryDirectory() as td:
+        lp = pathlib.Path(td) / "l.json"
+        obs = CPR.observed(); obs[rel] = "f" * 64
+        lp.write_text(json.dumps({"runtime_identity": obs}))
+        return any(x.startswith("CPF2_RUNTIME_SHA") for x in CPR.verify(lp)[0])
+
+
+for _r in sorted(CPR.PINNED):
+    case(f"RUNTIME drift in {_r.split('/')[-1]} is VOID", (lambda r=_r: _runtime_drift(r)))
+
+case("RUNTIME the production runtime lock is untouched by this feature",
+     lambda: set(json.loads((REPO / "eval" / "probe_bases.lock.json").read_text())
+                 ["runtime_identity"]).isdisjoint({p.split("/")[-1] for p in CPR.PINNED}))
+case("RUNTIME the production contract's expected reads are unchanged",
+     lambda: probe_contract.EXPECTED_READS == ["scripts/R/03_analyze.R",
+                                               ".claude/rules/quality-gates.md"])
+
+
+# ---------- real-world invariants during preparation --------------------------
+
+def _real_x1_locked() -> bool:
+    import probe_gate  # noqa
+    for arm in ("x1-baseline", "x1-treatment"):
+        r = subprocess.run(
+            [sys.executable, str(REPO / "eval" / "probe_gate.py"), "check-receipt",
+             "--arm", arm, "--worktree", "/tmp/eval-probes-2026-08-27/production",
+             "--results", "/tmp/eval-probes-2026-08-27/results"],
+            capture_output=True, text=True)
+        if r.returncode != VOID:
+            return False
+        g = subprocess.run(
+            [sys.executable, str(REPO / "eval" / "corrected_preflight_v2_gate.py"), "check",
+             "--arm", arm, "--worktree", "/tmp/eval-probes-2026-08-27/production",
+             "--results", "/tmp/eval-probes-2026-08-27"], capture_output=True, text=True)
+        if g.returncode != VOID:
+            return False
+    return True
+
+
+case("REAL both the old and new X1 gates are LOCKED during preparation",
+     _real_x1_locked)
+
+case("REAL no corrected receipt exists anywhere on disk",
+     lambda: not list(pathlib.Path("/tmp/eval-probes-2026-08-27").rglob(CPRCPT.RECEIPT_NAME))
+     if pathlib.Path("/tmp/eval-probes-2026-08-27").exists() else True)
+case("REAL no original PASS receipt was created",
+     lambda: not list(pathlib.Path("/tmp/eval-probes-2026-08-27").rglob("PASS-RECEIPT.json"))
+     if pathlib.Path("/tmp/eval-probes-2026-08-27").exists() else True)
+
+
+def main() -> int:
+    width = max(len(n) for n, _ in CASES)
+    failed = 0
+    print(f"{len(CASES)} static + stub cases — NO model request, NO network call\n")
+    for name, fn in CASES:
+        try:
+            ok = bool(fn())
+        except Exception as exc:
+            ok, name = False, f"{name}  [raised {type(exc).__name__}: {exc}]"
+        print(f"  {'PASS' if ok else 'FAIL'}  {name:<{width}}")
+        failed += not ok
+    print(f"\n{len(CASES) - failed}/{len(CASES)} cases behaved as specified")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
