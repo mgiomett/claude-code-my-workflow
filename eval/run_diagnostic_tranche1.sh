@@ -89,6 +89,9 @@ say() { printf '  %s\n' "$*"; }
 OUT=""
 die_void() {
   [ -n "$OUT" ] && { printf '%s\n' "$1" >> "$OUT/VOID-REASONS.txt"; echo VOID > "$OUT/VERDICT.txt"; }
+  # The attempt directory left behind is itself what stops a later invocation:
+  # the prior-attempt guard above refuses on it. A Void does not silently free
+  # the tranche to be retried.
   say "VOID: $1"
   say "HALTED. A Void call does not consume one of the two; the tranche stops"
   say "here and resuming requires review and renewed approval."
@@ -121,6 +124,28 @@ identity() {
 
 WT="$BASE/$ARM"
 [ -d "$WT/.git" ] || die_refused "no probe worktree at $WT (run eval/prepare_probe_bases.sh)"
+
+# ---- 3. the authorization is for ONE invocation of TWO calls, total ---------
+# Tranche 1 authorises two calls, not two calls per invocation. If any attempt or
+# completion marker already exists, this tranche has already been spent -- by a
+# completed run or by a Void -- and running again would exceed what was approved.
+# There is deliberately no reset, resume, result-root or call-count override:
+# resuming after an interruption or a Void requires a NEW reviewed authorization
+# and a superseding instrument, not a flag.
+if [ -d "$DIAG_RESULTS" ]; then
+  PRIOR="$(find "$DIAG_RESULTS" -maxdepth 1 -name 'attempt-*' 2>/dev/null | wc -l | tr -d ' ')"
+  if [ "$PRIOR" != "0" ] || [ -e "$DIAG_RESULTS/TRANCHE-COMPLETE" ]; then
+    die_refused "Tranche 1 has already been run: $PRIOR prior attempt(s) at
+             $DIAG_RESULTS. The authorization covers TWO CALLS IN TOTAL, not two
+             per invocation. Zero calls were made. Resuming requires a new
+             reviewed authorization and a superseding instrument; this runner
+             provides no reset or resume path."
+  fi
+fi
+
+# ---- 4. diagnostic runtime identity, BEFORE the first call ------------------
+python3 "$REPO/eval/diagnostic_runtime.py" verify \
+  || die_refused "the diagnostic runtime does not match its registered lock"
 
 mkdir -p "$DIAG_RESULTS"
 say "Tranche 1 — EXPLORATORY. $CALLS valid calls, one Read only, no PASS receipt."
@@ -252,9 +277,28 @@ open('$OUT/VOID-REASONS.txt','a').write('\n'.join(d['reasons'])+'\n')
     > "$OUT/immutable-inputs-after.json" 2>&1 \
     || die_void "IMMUTABLE_INPUTS_AFTER: a registered input changed DURING the call"
 
-  # ---- record the observation. No verdict is computed. ------------------------
+  # ---- diagnostic runtime identity, AFTER the call ----------------------------
+  python3 "$REPO/eval/diagnostic_runtime.py" verify --json \
+      > "$OUT/diagnostic-runtime-after.json" 2>&1 \
+    || die_void "DIAG_RUNTIME_AFTER: a diagnostic runtime component changed during the call"
+
+  # ---- record the observation, and honour the classifier's verdict ------------
+  # The exit code is captured and acted on. The earlier version discarded it and
+  # then wrote VALID-DIAGNOSTIC-CALL unconditionally, so a refused observation
+  # would still have been marked valid.
   python3 "$REPO/eval/diagnostic_classify.py" --log "$OUT/instructions-loaded.jsonl" \
-      --worktree "$WT" --run-label "$RUN" --out "$OUT/observation.json"
+      --worktree "$WT" --run-label "$RUN" --out "$OUT/observation.json" \
+      > "$OUT/classify.txt" 2>&1
+  CLASSIFY_RC=$?
+  sed 's/^/  /' "$OUT/classify.txt"
+  [ $CLASSIFY_RC -eq 0 ] \
+    || die_void "OBSERVATION_INVALID: $(grep -m1 '^VOID:' "$OUT/classify.txt" || echo 'the classifier refused the event set')"
+
+  # ---- runtime identity again, immediately BEFORE recording the observation ---
+  python3 "$REPO/eval/diagnostic_runtime.py" verify \
+      > "$OUT/diagnostic-runtime-at-record.txt" 2>&1 \
+    || die_void "DIAG_RUNTIME_AT_RECORD: a diagnostic runtime component changed before the observation was recorded"
+
   echo "VALID-DIAGNOSTIC-CALL (no verdict; exploratory)" > "$OUT/VERDICT.txt"
 
   SPENT="$(python3 -c "
@@ -263,6 +307,9 @@ d=json.load(open('$OUT/execution-contract.json'))
 print(round(float('$SPENT') + float(d['facts'].get('total_cost_usd') or 0), 6))")"
   say "cumulative tranche spend: \$$SPENT of \$$AGGREGATE_CEILING"
 done
+
+echo "Tranche 1 completed $CALLS valid calls. The authorization is spent." \
+  > "$DIAG_RESULTS/TRANCHE-COMPLETE"
 
 say ""
 say "Tranche 1 complete: $CALLS valid calls. Raw observations are in"

@@ -1,0 +1,10 @@
+{
+  "schema_version": "1.0.0",
+  "note": "Diagnostic-specific runtime lock for Tranche 1. Enforced at run time by diagnostic_runtime.py -- before the first call, after every call, and before any observation is recorded. Production components remain pinned by probe_bases.lock.json and enforced by probe_gate.py; the two sets are disjoint.",
+  "runtime_identity": {
+    "eval/run_diagnostic_tranche1.sh": "1db9f0ed27d7ad12578b32d696ab0a63074ebe413cd9042cec2ec65ce7086d3c",
+    "eval/diagnostic_contract.py": "917ceb5b22e018a069f88c2ddc3c2093549f313bfb7a269a466652b909bcd37a",
+    "eval/diagnostic_classify.py": "62a31248f4f8d51442eef0f5e18c3c4563e3cafb5ca233306bda5be95b0f496b",
+    "eval/diagnostic_runtime.py": "416a5ebfb1ba49b75382ac2606d573a679601c51af1d00a4442a026d26a1cbbf"
+  }
+}

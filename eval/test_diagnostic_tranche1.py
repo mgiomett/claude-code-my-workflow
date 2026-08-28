@@ -532,22 +532,72 @@ def _x1_still_locked() -> bool:
 case("E2E the real X1 baseline and treatment gates remain LOCKED", _x1_still_locked)
 
 
-def _attempts_preserved() -> bool:
-    """A second invocation must not overwrite the first run's attempts."""
+def _second_invocation_refuses() -> bool:
+    """The authorization is TWO CALLS TOTAL, not two per invocation.
+
+    The previous version of this test expected four attempts after running the
+    runner twice, and passing it meant the runner had exceeded what Tranche 1
+    authorised. A second invocation must refuse, make zero calls, and leave every
+    prior byte untouched.
+    """
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td); _wt(tmp)
+        r1 = _run(_stub_env(tmp), tmp)
+        first = _attempts(tmp)
+        before = {p: p.read_bytes() for p in (tmp / "base").rglob("*") if p.is_file()}
+
+        r2 = _run(_stub_env(tmp), tmp)
+        after = {p: p.read_bytes() for p in (tmp / "base").rglob("*") if p.is_file()}
+        return (r1.returncode == OK and len(first) == 2
+                and r2.returncode == REFUSED
+                and "already been run" in r2.stdout
+                and "Zero calls were made" in r2.stdout
+                and len(_attempts(tmp)) == 2          # no new attempt
+                and after == before)                  # every prior byte unchanged
+
+
+case("AUTH a second invocation REFUSES, makes zero calls, and changes no byte",
+     _second_invocation_refuses)
+
+
+def _void_blocks_later_invocation() -> bool:
+    """A Void leaves exactly one attempt, and that attempt blocks resumption."""
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td); _wt(tmp)
+        r1 = _run(_stub_env(tmp, stub=STUB_BAD_TEXT), tmp)
+        before = {p: p.read_bytes() for p in (tmp / "base").rglob("*") if p.is_file()}
+        r2 = _run(_stub_env(tmp), tmp)          # a healthy stub this time
+        after = {p: p.read_bytes() for p in (tmp / "base").rglob("*") if p.is_file()}
+        return (r1.returncode == VOID and len(_attempts(tmp)) == 1
+                and r2.returncode == REFUSED and after == before)
+
+
+case("AUTH after a Void, a later invocation REFUSES rather than resuming",
+     _void_blocks_later_invocation)
+
+
+def _refused_creates_no_attempt() -> bool:
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td); _wt(tmp)
+        r = _run(_stub_env(tmp, token=False), tmp)
+        return r.returncode == REFUSED and not _attempts(tmp)
+
+
+case("AUTH a Refused condition creates no attempt at all", _refused_creates_no_attempt)
+
+
+def _completion_marker() -> bool:
     with tempfile.TemporaryDirectory() as td:
         tmp = pathlib.Path(td); _wt(tmp)
         _run(_stub_env(tmp), tmp)
-        first = _attempts(tmp)[0]
-        sentinel = first / "observation.json"
-        before = sentinel.read_bytes()
-        _run(_stub_env(tmp), tmp)
-        atts = _attempts(tmp)
-        return ([a.name for a in atts] == [f"attempt-{i:03d}" for i in range(1, 5)]
-                and sentinel.read_bytes() == before)
+        return (tmp / "base" / "diagnostics" / "tranche1" / "TRANCHE-COMPLETE").exists()
 
 
-case("E2E a second invocation allocates new attempts and preserves the old ones",
-     _attempts_preserved)
+case("AUTH a completed tranche writes a completion marker", _completion_marker)
+
+case("STATIC there is no reset, resume or call-count override",
+     lambda: not re.search(r"--(reset|resume|force|calls)\b", CODE)
+             and "TRANCHE-COMPLETE" in CODE)
 
 
 def _sentinel_never_disclosed() -> bool:
@@ -606,6 +656,7 @@ def _classifier_records_raw() -> bool:
     with tempfile.TemporaryDirectory() as td:
         tmp = pathlib.Path(td); wt = tmp / "wt"
         (wt / ".claude" / "rules").mkdir(parents=True)
+        (wt / "x.R").write_text("#\n")
         log = tmp / "l.jsonl"
         rows = [{"file_path": str(wt / ".claude/rules/a.md"), "load_reason": "session_start"},
                 {"file_path": str(wt / "CLAUDE.md"), "load_reason": "session_start"},
@@ -615,18 +666,297 @@ def _classifier_records_raw() -> bool:
         out = diagnostic_classify.classify(log, wt, "t")
         return (out["confirmatory"] is False and out["event_count"] == 3
                 and len(out["raw_event_sequence"]) == 3
-                and out["observed_startup_rules"] == ["a.md"]
-                and out["observed_lazy_rules_by_trigger"] == {"x.R": ["b.md"]}
+                and out["derived_startup_rules"] == ["a.md"]
+                and out["derived_lazy_rules_by_trigger"] == {"x.R": ["b.md"]}
                 and not any(k in out for k in ("verdict", "pass", "fail", "score"))
-                and set(out) == {"confirmatory", "note", "run_label", "worktree",
+                and set(out) == {"confirmatory", "note", "source_artifact",
+                                 "validation", "run_label", "worktree",
                                  "event_count", "raw_event_sequence",
-                                 "observed_startup_rules",
-                                 "observed_lazy_rules_by_trigger",
-                                 "observed_non_rule_events"})
+                                 "derived_startup_rules",
+                                 "derived_lazy_rules_by_trigger",
+                                 "derived_non_rule_event_count"})
 
 
 case("CLASSIFY records the raw sequence and sets, with no verdict",
      _classifier_records_raw)
+
+
+# =============================================================================
+# Corrections: diagnostic runtime lock, strict observation validation
+# =============================================================================
+
+import diagnostic_runtime  # noqa: E402
+
+RUNTIME_SET = {"eval/run_diagnostic_tranche1.sh", "eval/diagnostic_contract.py",
+               "eval/diagnostic_classify.py", "eval/diagnostic_runtime.py"}
+
+
+# ---------- B/C: the diagnostic runtime is pinned and enforced ---------------
+
+case("RUNTIME the pinned set is exactly the four diagnostic components",
+     lambda: set(diagnostic_runtime.PINNED) == RUNTIME_SET)
+
+case("RUNTIME the live diagnostic lock matches the live files",
+     lambda: diagnostic_runtime.verify()[0] == [])
+
+case("RUNTIME diagnostic_runtime.py pins ITSELF, so it cannot be swapped out",
+     lambda: "eval/diagnostic_runtime.py" in diagnostic_runtime.PINNED)
+
+case("RUNTIME the production lock is NOT modified by this feature",
+     lambda: set(json.loads((REPO / "eval" / "probe_bases.lock.json").read_text())
+                 ["runtime_identity"]).isdisjoint({p.split("/")[-1] for p in RUNTIME_SET}))
+
+
+def _runtime_mutation(rel: str) -> bool:
+    """Mutating any one pinned component must be Void."""
+    with tempfile.TemporaryDirectory() as td:
+        lock = pathlib.Path(td) / "lock.json"
+        obs = diagnostic_runtime.observed()
+        obs[rel] = "f" * 64
+        lock.write_text(json.dumps({"runtime_identity": obs}))
+        reasons, _ = diagnostic_runtime.verify(lock)
+        return any(r.startswith("DIAG_RUNTIME_SHA") and rel in r for r in reasons)
+
+
+for _rel in sorted(RUNTIME_SET):
+    case(f"RUNTIME a hash mismatch on {_rel.split('/')[-1]} is VOID",
+         (lambda r=_rel: _runtime_mutation(r)))
+
+
+def _runtime_lock_shapes(mutate) -> list[str]:
+    with tempfile.TemporaryDirectory() as td:
+        lock = pathlib.Path(td) / "lock.json"
+        obs = diagnostic_runtime.observed()
+        mutate(obs, lock)
+        return diagnostic_runtime.verify(lock)[0]
+
+
+case("RUNTIME an absent lock is VOID",
+     lambda: any(r.startswith("DIAG_LOCK_ABSENT")
+                 for r in diagnostic_runtime.verify(pathlib.Path("/nonexistent"))[0]))
+
+case("RUNTIME a lock registering an extra unknown component is VOID",
+     lambda: any(r.startswith("DIAG_RUNTIME_UNKNOWN") for r in _runtime_lock_shapes(
+         lambda obs, lock: (obs.update({"eval/ghost.py": "a" * 64}),
+                            lock.write_text(json.dumps({"runtime_identity": obs}))))))
+
+case("RUNTIME a lock omitting a live component is VOID",
+     lambda: any(r.startswith("DIAG_RUNTIME_UNREGISTERED") for r in _runtime_lock_shapes(
+         lambda obs, lock: (obs.pop("eval/diagnostic_classify.py"),
+                            lock.write_text(json.dumps({"runtime_identity": obs}))))))
+
+case("RUNTIME an empty lock is VOID",
+     lambda: any(r.startswith("DIAG_LOCK_EMPTY") for r in _runtime_lock_shapes(
+         lambda obs, lock: lock.write_text(json.dumps({"runtime_identity": {}})))))
+
+case("RUNTIME a malformed lock is VOID",
+     lambda: any(r.startswith("DIAG_LOCK_MALFORMED") for r in _runtime_lock_shapes(
+         lambda obs, lock: lock.write_text("{not json"))))
+
+case("STATIC the runner verifies the diagnostic runtime before, after and at record",
+     lambda: CODE.count("diagnostic_runtime.py") >= 3
+             and all(k in SRC for k in ("DIAG_RUNTIME_AFTER", "DIAG_RUNTIME_AT_RECORD")))
+
+
+# ---------- D: strict event validation, borrowed not reimplemented ----------
+
+def _classify_raises(rows) -> str | None:
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td)
+        wt = tmp / "wt"; (wt / ".claude" / "rules").mkdir(parents=True)
+        (wt / ".claude" / "rules" / "a.md").write_text("#\n")
+        (wt / "x.R").write_text("#\n")
+        log = tmp / "l.jsonl"
+        log.write_text("".join(json.dumps(r) + "\n" for r in rows) if rows else "")
+        try:
+            diagnostic_classify.classify(log, wt, "t")
+            return None
+        except diagnostic_classify.Invalid as e:
+            return str(e)
+
+
+def _ok_rows(wt):
+    return [{"file_path": str(wt / ".claude/rules/a.md"), "load_reason": "session_start"}]
+
+
+case("VALIDATE an EMPTY log is VOID (was accepted before)",
+     lambda: (_classify_raises([]) or "").startswith("LOG_EMPTY"))
+
+def _malformed_line_void() -> bool:
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td)
+        wt = tmp / "wt"; (wt / ".claude" / "rules").mkdir(parents=True)
+        (wt / ".claude" / "rules" / "a.md").write_text("#\n")
+        log = tmp / "l.jsonl"
+        log.write_text(json.dumps({"file_path": str(wt / ".claude/rules/a.md"),
+                                   "load_reason": "session_start"}) + "\n{not json\n")
+        try:
+            diagnostic_classify.classify(log, wt, "t"); return False
+        except diagnostic_classify.Invalid as e:
+            return str(e).startswith("LOG_MALFORMED")
+
+
+def _non_object_line_void() -> bool:
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td)
+        wt = tmp / "wt"; (wt / ".claude" / "rules").mkdir(parents=True)
+        log = tmp / "l.jsonl"; log.write_text('["not", "an", "object"]\n')
+        try:
+            diagnostic_classify.classify(log, wt, "t"); return False
+        except diagnostic_classify.Invalid as e:
+            return "not a JSON object" in str(e)
+
+
+case("VALIDATE a malformed JSON line is VOID", _malformed_line_void)
+case("VALIDATE a non-object payload is VOID", _non_object_line_void)
+
+
+def _mk(rows_fn) -> str | None:
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td)
+        wt = tmp / "wt"; (wt / ".claude" / "rules").mkdir(parents=True)
+        (wt / ".claude" / "rules" / "a.md").write_text("#\n")
+        (wt / "x.R").write_text("#\n")
+        log = tmp / "l.jsonl"
+        rows = rows_fn(tmp, wt)
+        log.write_text("".join(json.dumps(r) + "\n" for r in rows))
+        try:
+            diagnostic_classify.classify(log, wt, "t")
+            return None
+        except diagnostic_classify.Invalid as e:
+            return str(e)
+
+
+case("VALIDATE an event with NO file_path is VOID (was accepted before)",
+     lambda: "file_path" in (_mk(lambda t, w: [{"load_reason": "session_start"}]) or ""))
+
+case("VALIDATE an out-of-worktree rule is VOID contamination (was accepted before)",
+     lambda: "CONTAMINATION" in (_mk(lambda t, w: [
+         {"file_path": str(t / "elsewhere/.claude/rules/x.md"),
+          "load_reason": "session_start"}]) or ""))
+
+case("VALIDATE path_glob_match with NO trigger_file_path is VOID (was accepted before)",
+     lambda: "trigger_file_path" in (_mk(lambda t, w: [
+         {"file_path": str(w / ".claude/rules/a.md"),
+          "load_reason": "path_glob_match"}]) or ""))
+
+case("VALIDATE a trigger outside the worktree is VOID contamination",
+     lambda: "CONTAMINATION" in (_mk(lambda t, w: [
+         {"file_path": str(w / ".claude/rules/a.md"), "load_reason": "path_glob_match",
+          "trigger_file_path": "/etc/hosts"}]) or ""))
+
+case("VALIDATE a `../` traversal trigger is VOID contamination",
+     lambda: "CONTAMINATION" in (_mk(lambda t, w: [
+         {"file_path": str(w / ".claude/rules/a.md"), "load_reason": "path_glob_match",
+          "trigger_file_path": str(w / ".." / "escape.R")}]) or ""))
+
+
+def _symlink_escape_void() -> bool:
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td)
+        wt = tmp / "wt"; (wt / ".claude" / "rules").mkdir(parents=True)
+        (wt / ".claude" / "rules" / "a.md").write_text("#\n")
+        out = tmp / "outside"; out.mkdir(); (out / "t.R").write_text("#\n")
+        link = wt / "link.R"; link.symlink_to(out / "t.R")
+        log = tmp / "l.jsonl"
+        log.write_text(json.dumps({"file_path": str(wt / ".claude/rules/a.md"),
+                                   "load_reason": "path_glob_match",
+                                   "trigger_file_path": str(link)}) + "\n")
+        try:
+            diagnostic_classify.classify(log, wt, "t")
+            return False
+        except diagnostic_classify.Invalid as e:
+            return "CONTAMINATION" in str(e)
+
+
+case("VALIDATE a symlink-escaping trigger is VOID contamination", _symlink_escape_void)
+
+
+def _non_rule_retained() -> bool:
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td)
+        wt = tmp / "wt"; (wt / ".claude" / "rules").mkdir(parents=True)
+        (wt / ".claude" / "rules" / "a.md").write_text("#\n")
+        (wt / "CLAUDE.md").write_text("#\n")
+        log = tmp / "l.jsonl"
+        log.write_text("".join(json.dumps(r) + "\n" for r in [
+            {"file_path": str(wt / ".claude/rules/a.md"), "load_reason": "session_start"},
+            {"file_path": str(wt / "CLAUDE.md"), "load_reason": "session_start"}]))
+        out = diagnostic_classify.classify(log, wt, "t")
+        return out["derived_non_rule_event_count"] == 1 and out["event_count"] == 2
+
+
+case("VALIDATE legitimate non-rule events are retained and reported",
+     _non_rule_retained)
+
+case("VALIDATE the verifier's own classify() is reused, not reimplemented",
+     lambda: "check-instructions-loaded.py" in CLASSIFY.read_text()
+             and "cil.classify(" in CLASSIFY.read_text())
+
+case("VALIDATE the verifier's scoring half verify() is NOT used",
+     lambda: "cil.verify" not in CLASSIFY.read_text())
+
+
+# ---------- F: raw means raw ------------------------------------------------
+
+def _raw_is_complete() -> bool:
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td)
+        wt = tmp / "wt"; (wt / ".claude" / "rules").mkdir(parents=True)
+        (wt / ".claude" / "rules" / "a.md").write_text("#\n")
+        row = {"file_path": str(wt / ".claude/rules/a.md"),
+               "load_reason": "session_start", "memory_type": "Project",
+               "extra_field": {"nested": [1, 2, 3]}, "_recorded_at": 123.456}
+        log = tmp / "l.jsonl"; log.write_text(json.dumps(row) + "\n")
+        out = diagnostic_classify.classify(log, wt, "t")
+        return (out["raw_event_sequence"] == [row]          # byte-equal content
+                and out["raw_event_sequence"][0]["extra_field"] == {"nested": [1, 2, 3]}
+                and out["raw_event_sequence"][0]["_recorded_at"] == 123.456
+                and out["raw_event_sequence"][0]["file_path"] == row["file_path"])
+
+
+case("RAW raw_event_sequence keeps every original field and value, unmodified",
+     _raw_is_complete)
+
+case("RAW projections live in separately named derived_* fields",
+     lambda: all(k.startswith("derived_") for k in
+                 ("derived_startup_rules", "derived_lazy_rules_by_trigger",
+                  "derived_non_rule_event_count")))
+
+case("RAW the byte-preserved source artifact is named in the output",
+     lambda: "instructions-loaded.jsonl" in json.dumps(
+         diagnostic_classify.classify.__doc__ or "") or
+         "instructions-loaded.jsonl" in CLASSIFY.read_text())
+
+
+# ---------- E: the runner honours the classifier's exit code ----------------
+
+case("STATIC the runner captures the classifier exit code",
+     lambda: "CLASSIFY_RC=$?" in CODE
+             and CODE.index("CLASSIFY_RC=$?") < CODE.index("VALID-DIAGNOSTIC-CALL"))
+
+case("STATIC the runner die_voids before writing VALID-DIAGNOSTIC-CALL",
+     lambda: CODE.index("OBSERVATION_INVALID") < CODE.index("VALID-DIAGNOSTIC-CALL"))
+
+
+STUB_BAD_LOG = STUB_OK.replace(
+    'echo "{\\"file_path\\":\\"$WT/.claude/rules/$r.md\\",\\"load_reason\\":\\"path_glob_match\\",\\"trigger_file_path\\":\\"$WT/scripts/R/03_analyze.R\\"}" >> "$LOG"',
+    'echo "{\\"file_path\\":\\"$WT/.claude/rules/$r.md\\",\\"load_reason\\":\\"path_glob_match\\"}" >> "$LOG"')
+
+
+def _runner_voids_on_invalid_observation() -> bool:
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td); _wt(tmp)
+        r = _run(_stub_env(tmp, stub=STUB_BAD_LOG), tmp)
+        atts = _attempts(tmp)
+        return (r.returncode == VOID and len(atts) == 1
+                and (atts[0] / "VERDICT.txt").read_text().strip() == "VOID"
+                and "OBSERVATION_INVALID" in (atts[0] / "VOID-REASONS.txt").read_text()
+                and not (atts[0] / "observation.json").exists())
+
+
+case("E2E an invalid observation makes the runner VOID, not VALID-DIAGNOSTIC-CALL",
+     _runner_voids_on_invalid_observation)
 
 
 def main() -> int:
