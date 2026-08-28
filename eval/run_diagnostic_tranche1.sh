@@ -48,6 +48,7 @@ ARM="production"                       # the tranche is defined on this arm only
 CALLS=2                                # protocol-fixed; no override path exists
 PER_CALL_BUDGET="2.00"                 # registered per-run cap
 AGGREGATE_CEILING="4.00"               # v2 §2 hard ceiling for the tranche
+CLAIM_NAME="TRANCHE-CLAIMED"           # taken with a single atomic mkdir
 
 # ---- override lockout -------------------------------------------------------
 # Same explicit test-only mechanism as the production suite. In a live run every
@@ -143,11 +144,48 @@ if [ -d "$DIAG_RESULTS" ]; then
   fi
 fi
 
-# ---- 4. diagnostic runtime identity, BEFORE the first call ------------------
+# ---- 4. Refused-class preconditions, all BEFORE the claim ------------------
+# Everything that can refuse without spending anything is settled here, so the
+# claim below is taken only by an invocation that could actually proceed.
 python3 "$REPO/eval/diagnostic_runtime.py" verify \
   || die_refused "the diagnostic runtime does not match its registered lock"
 
-mkdir -p "$DIAG_RESULTS"
+PRE="$(identity)" || die_refused "cannot resolve the claude executable"
+read -r PVER PSHA _PEXE <<<"$PRE"
+[ "$PVER" = "$WANT_VER" ] || die_refused \
+  "executable version $PVER does not match the pinned $WANT_VER; nothing was attempted"
+[ "$PSHA" = "$WANT_SHA" ] || die_refused \
+  "executable sha256 does not match the pin; nothing was attempted"
+
+python3 "$REPO/eval/probe_gate.py" check-inputs --arm "$ARM" --worktree "$WT" >/dev/null 2>&1 \
+  || die_refused "the probe inputs do not match the registered lock; nothing was attempted"
+
+# ---- 5. THE ATOMIC TRANCHE CLAIM -------------------------------------------
+# The guard above is explanatory: it reads, then this process writes, and two
+# invocations can both read "clean" before either writes. `mkdir` without -p is
+# the concurrency oracle -- it is a single atomic filesystem operation that
+# succeeds for exactly one caller and fails with EEXIST for every other, however
+# closely they race.
+#
+# The claim is taken AFTER every Refused-class precondition, so a doomed
+# invocation cannot burn the authorization, and BEFORE attempt allocation and
+# any model call, so nothing is spent before ownership is settled.
+#
+# It is NEVER removed automatically -- not on success, Void, interruption,
+# signal or abnormal exit. There is no trap that cleans it up. A stranded claim
+# means review is required, and that is the registered policy, not a bug.
+mkdir -p "$(dirname "$DIAG_RESULTS")" 2>/dev/null || true
+mkdir "$DIAG_RESULTS" 2>/dev/null || true        # safe: may already exist
+if ! mkdir "$DIAG_RESULTS/$CLAIM_NAME" 2>/dev/null; then
+  die_refused "Tranche 1 is already claimed at $DIAG_RESULTS/$CLAIM_NAME.
+             Another invocation owns this authorization, or a previous one left
+             the claim behind. Zero calls were made and no attempt was created.
+             The claim is never removed automatically: resuming requires review
+             and a new authorization, not a flag."
+fi
+printf 'claimed by pid %s\nThe claim is never removed automatically.\n' "$$" \
+  > "$DIAG_RESULTS/$CLAIM_NAME/CLAIM.txt"
+
 say "Tranche 1 — EXPLORATORY. $CALLS valid calls, one Read only, no PASS receipt."
 say "results: $DIAG_RESULTS"
 
@@ -157,7 +195,15 @@ for N in $(seq 1 $CALLS); do
   A=1
   while [ -e "$DIAG_RESULTS/attempt-$(printf '%03d' $A)" ]; do A=$((A+1)); done
   OUT="$DIAG_RESULTS/attempt-$(printf '%03d' $A)"
-  mkdir -p "$OUT"                      # never removed; a prior attempt is evidence
+  # Plain mkdir, not -p: this process must be the one that CREATES the directory.
+  # If the "unique" allocation collides, something is running that should not be,
+  # and writing into a directory we did not create could interleave artifacts
+  # with another attempt. Refuse rather than scribble.
+  if ! mkdir "$OUT" 2>/dev/null; then
+    OUT=""                             # nothing of ours to record the Void into
+    die_refused "attempt allocation collided at $DIAG_RESULTS/attempt-$(printf '%03d' $A): another process appears
+             to be writing into this tranche. Nothing was written."
+  fi
   RUN="diag-t1-$(printf '%03d' $A)"
   say ""
   say "call $N of $CALLS -> $OUT"
@@ -286,19 +332,25 @@ open('$OUT/VOID-REASONS.txt','a').write('\n'.join(d['reasons'])+'\n')
   # The exit code is captured and acted on. The earlier version discarded it and
   # then wrote VALID-DIAGNOSTIC-CALL unconditionally, so a refused observation
   # would still have been marked valid.
+  # The classifier writes a CANDIDATE. The runtime is then reverified, and only
+  # then is the candidate atomically promoted to observation.json. The previous
+  # order wrote observation.json first and claimed the check happened "before
+  # recording", which was untrue: the file already existed. Now the runtime
+  # checks genuinely bracket classification, and observation.json comes into
+  # existence only after the second check passes.
   python3 "$REPO/eval/diagnostic_classify.py" --log "$OUT/instructions-loaded.jsonl" \
-      --worktree "$WT" --run-label "$RUN" --out "$OUT/observation.json" \
+      --worktree "$WT" --run-label "$RUN" --out "$OUT/observation.candidate.json" \
       > "$OUT/classify.txt" 2>&1
   CLASSIFY_RC=$?
   sed 's/^/  /' "$OUT/classify.txt"
   [ $CLASSIFY_RC -eq 0 ] \
     || die_void "OBSERVATION_INVALID: $(grep -m1 '^VOID:' "$OUT/classify.txt" || echo 'the classifier refused the event set')"
 
-  # ---- runtime identity again, immediately BEFORE recording the observation ---
   python3 "$REPO/eval/diagnostic_runtime.py" verify \
       > "$OUT/diagnostic-runtime-at-record.txt" 2>&1 \
-    || die_void "DIAG_RUNTIME_AT_RECORD: a diagnostic runtime component changed before the observation was recorded"
+    || die_void "DIAG_RUNTIME_AT_RECORD: a diagnostic runtime component changed while the observation was being classified"
 
+  mv "$OUT/observation.candidate.json" "$OUT/observation.json"
   echo "VALID-DIAGNOSTIC-CALL (no verdict; exploratory)" > "$OUT/VERDICT.txt"
 
   SPENT="$(python3 -c "

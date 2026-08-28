@@ -373,6 +373,8 @@ case("E2E a nonzero child exit HALTS after one attempt", _halt_on_nonzero_child)
 
 
 def _version_drift_before() -> bool:
+    """Pre-existing drift is REFUSED before the claim: nothing is attempted, and
+    the authorization is not burned by an invocation that could never proceed."""
     with tempfile.TemporaryDirectory() as td:
         tmp = pathlib.Path(td); _wt(tmp)
         e = _stub_env(tmp)
@@ -380,12 +382,13 @@ def _version_drift_before() -> bool:
         pin["claude_version_number"] = "0.0.0"
         pathlib.Path(e["PROBE_PIN"]).write_text(json.dumps(pin))
         r = _run(e, tmp)
-        atts = _attempts(tmp)
-        return (r.returncode == VOID and len(atts) == 1
-                and "PIN_VERSION_BEFORE" in (atts[0] / "VOID-REASONS.txt").read_text())
+        return (r.returncode == REFUSED and not _attempts(tmp)
+                and not _claim(tmp).exists()
+                and "does not match the pinned" in r.stdout)
 
 
-case("E2E version drift is VOID, preserved as an attempt, and halts", _version_drift_before)
+case("CLAIM pre-existing version drift is REFUSED before the claim, with no "
+     "attempt and no claim", _version_drift_before)
 
 
 STUB_MUTATES_WT = STUB_OK.replace('cat <<JSON', 'echo dirt > "$WT/dirt.txt"\ncat <<JSON')
@@ -957,6 +960,214 @@ def _runner_voids_on_invalid_observation() -> bool:
 
 case("E2E an invalid observation makes the runner VOID, not VALID-DIAGNOSTIC-CALL",
      _runner_voids_on_invalid_observation)
+
+
+# =============================================================================
+# The atomic tranche claim
+# =============================================================================
+
+CLAIM = "TRANCHE-CLAIMED"
+
+
+def _claim(tmp) -> pathlib.Path:
+    return tmp / "base" / "diagnostics" / "tranche1" / CLAIM
+
+
+case("STATIC the claim is a bare mkdir, not mkdir -p",
+     lambda: 'mkdir "$DIAG_RESULTS/$CLAIM_NAME"' in CODE
+             and 'mkdir -p "$DIAG_RESULTS/$CLAIM_NAME"' not in CODE)
+
+case("STATIC the attempt directory is created with a bare mkdir too",
+     lambda: 'mkdir "$OUT"' in CODE and 'mkdir -p "$OUT"' not in CODE)
+
+case("STATIC the claim is never removed: no rm, rmdir or trap on it",
+     lambda: not re.search(r"(rm\s+-r?f?\s+.*CLAIM|rmdir.*CLAIM|trap\b)", CODE))
+
+case("STATIC the claim is taken before attempt allocation and before any call",
+     lambda: CODE.index('mkdir "$DIAG_RESULTS/$CLAIM_NAME"')
+             < CODE.index('mkdir "$OUT"')
+             < CODE.index("claude --print"))
+
+
+def _claim_after_refused_preconditions() -> bool:
+    """Every Refused-class precondition must precede the claim."""
+    i = CODE.index('mkdir "$DIAG_RESULTS/$CLAIM_NAME"')
+    return all(CODE.index(k) < i for k in (
+        "CLAUDE_CODE_OAUTH_TOKEN:+set",     # token presence
+        "[ $# -eq 0 ]",                     # arguments
+        '[ -d "$WT/.git" ]',                # pinned base availability
+        "diagnostic_runtime.py",            # diagnostic runtime verification
+        "probe_gate.py",                    # production input verification
+    ))
+
+
+case("STATIC the claim follows token, argument, base and runtime preconditions",
+     _claim_after_refused_preconditions)
+
+
+def _one_run_takes_the_claim() -> bool:
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td); _wt(tmp)
+        r = _run(_stub_env(tmp), tmp)
+        return (r.returncode == OK and _claim(tmp).is_dir()
+                and (_claim(tmp) / "CLAIM.txt").exists())
+
+
+case("CLAIM a successful run takes and keeps the claim", _one_run_takes_the_claim)
+
+
+def _completed_keeps_both() -> bool:
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td); _wt(tmp)
+        _run(_stub_env(tmp), tmp)
+        root = tmp / "base" / "diagnostics" / "tranche1"
+        return _claim(tmp).is_dir() and (root / "TRANCHE-COMPLETE").exists()
+
+
+case("CLAIM a completed run retains BOTH the claim and TRANCHE-COMPLETE",
+     _completed_keeps_both)
+
+
+def _stranded_claim_blocks() -> bool:
+    """A claim left by an interrupted run blocks a later invocation, even with
+    zero attempts beneath it -- which the prior-attempt guard alone would miss."""
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td); _wt(tmp)
+        e = _stub_env(tmp)
+        (tmp / "base" / "diagnostics" / "tranche1" / CLAIM).mkdir(parents=True)
+        r = _run(e, tmp)
+        return (r.returncode == REFUSED and "already claimed" in r.stdout
+                and not _attempts(tmp))
+
+
+case("CLAIM a stranded claim with ZERO attempts still blocks resumption",
+     _stranded_claim_blocks)
+
+
+def _claim_blocks_after_void() -> bool:
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td); _wt(tmp)
+        r1 = _run(_stub_env(tmp, stub=STUB_BAD_TEXT), tmp)
+        before = {p: p.read_bytes() for p in (tmp / "base").rglob("*") if p.is_file()}
+        r2 = _run(_stub_env(tmp), tmp)
+        after = {p: p.read_bytes() for p in (tmp / "base").rglob("*") if p.is_file()}
+        # Either guard may speak first: with an attempt on disk the explanatory
+        # prior-attempt check fires before the claim is even attempted. Both are
+        # refusals; the stranded-claim case below covers the claim-only path.
+        return (r1.returncode == VOID and r2.returncode == REFUSED
+                and ("already claimed" in r2.stdout or "already been run" in r2.stdout)
+                and after == before)
+
+
+case("CLAIM a Void leaves the claim, which refuses the next invocation",
+     _claim_blocks_after_void)
+
+
+def _refused_before_claim_leaves_nothing() -> bool:
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td); _wt(tmp)
+        r = _run(_stub_env(tmp, token=False), tmp)
+        root = tmp / "base" / "diagnostics" / "tranche1"
+        return (r.returncode == REFUSED and not _attempts(tmp)
+                and not (root / CLAIM).exists())
+
+
+case("CLAIM a Refused before acquisition creates neither claim nor attempt",
+     _refused_before_claim_leaves_nothing)
+
+
+def _concurrent_invocations() -> bool:
+    """Two runners started nearly simultaneously against one results root.
+
+    The stub sleeps so their startup windows genuinely overlap; without the
+    atomic claim both would pass the read-only guard and proceed. Exactly one
+    must win.
+    """
+    slow = STUB_OK.replace('LOG="$CLAUDE_EVAL_LOG_DIR', 'sleep 1\nLOG="$CLAUDE_EVAL_LOG_DIR')
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td); _wt(tmp)
+        e = _stub_env(tmp, stub=slow)
+        e2 = dict(e); e2["WT"] = str(tmp / "base" / "production")
+        e2["PATH"] = e["PATH"]
+        procs = [subprocess.Popen(["bash", str(RUNNER)], env={**e2, "WT": str(tmp / "base" / "production")},
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                  text=True, cwd=str(tmp)) for _ in range(2)]
+        outs = [p.communicate() for p in procs]
+        codes = [p.returncode for p in procs]
+
+        winners = [i for i, c in enumerate(codes) if c == OK]
+        losers = [i for i, c in enumerate(codes) if c == REFUSED]
+        if len(winners) != 1 or len(losers) != 1:
+            return False
+        if "already claimed" not in outs[losers[0]][0]:
+            return False
+        # the loser made zero calls: it created no attempt of its own
+        atts = _attempts(tmp)
+        if len(atts) != 2:
+            return False
+        # each attempt is complete and self-consistent -- no interleaving
+        for a in atts:
+            if not (a / "observation.json").exists():
+                return False
+            if (a / "VERDICT.txt").read_text().strip() != "VALID-DIAGNOSTIC-CALL (no verdict; exploratory)":
+                return False
+            obs = json.loads((a / "observation.json").read_text())
+            if obs["run_label"] != f"diag-t1-{a.name.split('-')[1]}":
+                return False
+            if (a / "observation.candidate.json").exists():
+                return False
+        blob = "".join(o[0] + o[1] for o in outs)
+        for f in (tmp / "base").rglob("*"):
+            if f.is_file():
+                try: blob += f.read_text(errors="replace")
+                except OSError: pass
+        return SENTINEL not in blob
+
+
+case("CONCURRENT two simultaneous invocations: exactly one wins, one REFUSES, "
+     "exactly two attempts, no interleaving, no sentinel", _concurrent_invocations)
+
+
+def _concurrent_never_three() -> bool:
+    slow = STUB_OK.replace('LOG="$CLAUDE_EVAL_LOG_DIR', 'sleep 1\nLOG="$CLAUDE_EVAL_LOG_DIR')
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td); _wt(tmp)
+        e = _stub_env(tmp, stub=slow)
+        e["WT"] = str(tmp / "base" / "production")
+        procs = [subprocess.Popen(["bash", str(RUNNER)], env=e,
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                  cwd=str(tmp)) for _ in range(3)]
+        for p in procs: p.wait()
+        return len(_attempts(tmp)) == 2
+
+
+case("CONCURRENT three simultaneous invocations still yield exactly two attempts",
+     _concurrent_never_three)
+
+
+# ---------- observation order --------------------------------------------------
+
+case("ORDER the classifier writes a CANDIDATE, not observation.json directly",
+     lambda: "observation.candidate.json" in CODE
+             and CODE.index("observation.candidate.json") < CODE.index("DIAG_RUNTIME_AT_RECORD"))
+
+case("ORDER observation.json is promoted only AFTER the second runtime check",
+     lambda: CODE.index("DIAG_RUNTIME_AT_RECORD")
+             < CODE.index('mv "$OUT/observation.candidate.json"'))
+
+
+def _candidate_not_promoted_on_runtime_failure() -> bool:
+    """If the runtime check between classification and promotion fails, no
+    observation.json exists -- only the candidate."""
+    src = RUNNER.read_text()
+    i_cand = src.index("observation.candidate.json")
+    i_check = src.index("DIAG_RUNTIME_AT_RECORD")
+    i_mv = src.index('mv "$OUT/observation.candidate.json"')
+    return i_cand < i_check < i_mv
+
+
+case("ORDER a failed at-record check leaves the candidate unpromoted",
+     _candidate_not_promoted_on_runtime_failure)
 
 
 def main() -> int:
