@@ -1265,9 +1265,13 @@ case("SCHEMA a malformed manifest returns a controlled rejection, not a tracebac
 
 # ---------- positive controls -------------------------------------------------
 
-def _both_arms_registered() -> bool:
-    """One receipt satisfies the receipt side for both arms, and each arm is
-    validated against its OWN registered commit -- never the receipt's."""
+def _both_arms_receipt_side_only() -> bool:
+    """RECEIPT-SIDE ONLY -- deliberately not labelled a positive gate control.
+
+    It filters out ARM_/PREFLIGHT_ reasons, so it cannot establish that the gate
+    OPENS. The real positive control is `_full_gate_open`, which requires an
+    empty reason list.
+    """
     with tempfile.TemporaryDirectory() as td:
         tmp = pathlib.Path(td)
         res, prod = _built(tmp)
@@ -1291,8 +1295,290 @@ def _both_arms_registered() -> bool:
         return True
 
 
-case("POSITIVE one receipt serves both arms; the arm commit is never compared "
-     "to the receipt's production commit", _both_arms_registered)
+case("RECEIPT-SIDE one receipt serves both arms and the arm commit is never "
+     "compared to the receipt's production commit (NOT a full gate check)",
+     _both_arms_receipt_side_only)
+
+
+# =============================================================================
+# Exact stored-record comparison, post-loop Void recording, and a REAL positive
+# gate control that requires an empty reason list.
+# =============================================================================
+
+NINE = ["CLAUDE.md", "MEMORY.md", "README.md", "CHANGELOG.md", ".gitignore",
+        ".claude/**", "quality_reports/**", "templates/**", "guide/**"]
+
+
+def _remanifest_and_rebind(res, name, rp):
+    CPRCPT.write_manifest(res / name)
+    d = json.loads(rp.read_text())
+    for e in d["attempts"]:
+        if e["attempt"] == name:
+            for k, rel in (("attempt_manifest_sha256", CPRCPT.MANIFEST_NAME),
+                           ("instructions_loaded_sha256", "instructions-loaded.jsonl"),
+                           ("verifier_evidence_sha256", "verifier-output.txt")):
+                e[k] = hashlib.sha256((res / name / rel).read_bytes()).hexdigest()
+    rp.write_bytes(CPRCPT.canonical_dump(d))
+
+
+def _stored(name, artifact, edit) -> bool:
+    """Edit a stored artifact, regenerate manifest AND receipt hashes, and
+    require rejection by both the receipt verifier and the gate's receipt side."""
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td); res, wt = _built(tmp)
+        rp = res / CPRCPT.RECEIPT_NAME
+        if CPRCPT.verify_receipt(rp, wt):
+            return False
+        f = res / name / artifact
+        d = json.loads(f.read_text())
+        edit(d)
+        f.write_text(json.dumps(d))
+        _remanifest_and_rebind(res, name, rp)
+        return bool(CPRCPT.verify_receipt(rp, wt)) and bool(
+            _receipt_side(CPGATE.check("x1-baseline", wt, wt, res)))
+
+
+# ---------- 1. immutable-input evidence must equal fresh evidence ------------
+
+case("INPUTS a forged `observed` block is REJECTED (exact record comparison)",
+     lambda: _stored("attempt-001", "immutable-inputs.json",
+                     lambda d: d.__setitem__("observed", {"FORGED": "contradictory"})))
+case("INPUTS a mutated nested observed field is REJECTED",
+     lambda: _stored("attempt-002", "immutable-inputs.json",
+                     lambda d: d["observed"].__setitem__("worktree_commit", "0" * 40)))
+case("INPUTS a missing top-level field is REJECTED",
+     lambda: _stored("attempt-001", "immutable-inputs-after.json",
+                     lambda d: d.pop("observed")))
+case("INPUTS an extra top-level field is REJECTED",
+     lambda: _stored("attempt-002", "immutable-inputs-after.json",
+                     lambda d: d.__setitem__("bonus", 1)))
+case("INPUTS void=0 rather than boolean false is REJECTED",
+     lambda: _stored("attempt-001", "immutable-inputs.json",
+                     lambda d: d.__setitem__("void", 0)))
+case("INPUTS a non-empty reasons list is REJECTED",
+     lambda: _stored("attempt-002", "immutable-inputs.json",
+                     lambda d: d.__setitem__("reasons", ["x"])))
+
+
+# ---------- 2. the WHOLE contract object -------------------------------------
+
+case("CONTRACT an extra fact is REJECTED",
+     lambda: _stored("attempt-001", "execution-contract.json",
+                     lambda d: d["facts"].__setitem__("FORGED_EXTRA_FACT", "x")))
+case("CONTRACT a missing fact is REJECTED",
+     lambda: _stored("attempt-002", "execution-contract.json",
+                     lambda d: d["facts"].pop("final_text")))
+case("CONTRACT a changed fact is REJECTED",
+     lambda: _stored("attempt-001", "execution-contract.json",
+                     lambda d: d["facts"].__setitem__("final_text", "OTHER")))
+case("CONTRACT an extra top-level field is REJECTED",
+     lambda: _stored("attempt-002", "execution-contract.json",
+                     lambda d: d.__setitem__("extra", True)))
+case("CONTRACT a wrong reasons TYPE is REJECTED",
+     lambda: _stored("attempt-001", "execution-contract.json",
+                     lambda d: d.__setitem__("reasons", {})))
+case("CONTRACT a wrong facts TYPE is REJECTED",
+     lambda: _stored("attempt-002", "execution-contract.json",
+                     lambda d: d.__setitem__("facts", [])))
+case("CONTRACT void=0 rather than boolean false is REJECTED",
+     lambda: _stored("attempt-001", "execution-contract.json",
+                     lambda d: d.__setitem__("void", 0)))
+
+
+# ---------- 3. post-loop Void recording --------------------------------------
+
+def _post_loop_void(break_it) -> bool:
+    """Force a specific post-loop failure and check what is recorded."""
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td); _wt(tmp)
+        e = _env(tmp)
+        old = (CPRCPT._TEST_LOCK_OVERRIDE, CPRCPT._TEST_PIN_OVERRIDE)
+        CPRCPT._TEST_LOCK_OVERRIDE = CPRCPT._TEST_PIN_OVERRIDE = None
+        restore = break_it(e, tmp)
+        try:
+            r = _run(e, tmp)
+        finally:
+            if restore: restore()
+            CPRCPT._TEST_LOCK_OVERRIDE, CPRCPT._TEST_PIN_OVERRIDE = old
+        atts = _atts(tmp)
+        tv = _res(tmp) / "TRANCHE-VOID.txt"
+        if r.returncode != VOID or len(atts) != 2 or not tv.is_file():
+            return False
+        text = tv.read_text()
+        return (all((a / "VERDICT.txt").read_bytes() == b"PASS\n" for a in atts)
+                and "calls_executed: 2" in text
+                and "attempts_passed: 2" in text
+                and "preflight_verdict: none" in text
+                and "receipt_written: no" in text
+                and "gate_authorization: none" in text
+                and not _receipt(tmp).exists()
+                and not (_res(tmp) / CPRCPT.COMPLETE_MARKER).exists())
+
+
+case("POSTLOOP a receipt refusal records a root TRANCHE-VOID with the call count "
+     "and leaves both PASS verdicts intact",
+     lambda: _post_loop_void(lambda e, tmp: None))
+
+
+# Only RECEIPT_REFUSED is DYNAMICALLY reachable under a stub, because minting
+# always refuses off the canonical lock and therefore fires first. The earlier
+# draft of this case forced a second path by rewriting the REGISTERED profile
+# from inside the stub and restoring it afterwards -- an unacceptable pattern in
+# a test suite whatever its outcome, since a crash mid-test would leave a
+# registered artifact corrupted. The other three post-loop paths are covered
+# structurally instead, which is stated rather than dressed up as a dynamic test.
+
+POST_LOOP_VOIDS = ["CPF2_RUNTIME_AT_RECEIPT", "IMMUTABLE_INPUTS_AT_RECEIPT",
+                   "DESIGN_AT_RECEIPT", "RECEIPT_REFUSED",
+                   "COMPLETE_MARKER_WRITE_FAILED", "COMPLETE_MARKER_CONTENT"]
+
+case("POSTLOOP every post-loop failure path exists and calls die_void",
+     lambda: all(f'die_void "{v}' in SRC or f'die_void "{v}:' in SRC
+                 for v in POST_LOOP_VOIDS))
+case("POSTLOOP die_void records a root TRANCHE-VOID unconditionally",
+     lambda: "record_root_void \"$1\"" in SRC
+             and SRC.index("record_root_void \"$1\"") > SRC.index("die_void() {")
+             and SRC.index("record_root_void \"$1\"") < SRC.index("exit $VOIDC"))
+case("POSTLOOP the root record carries reason, phase, calls and attempts",
+     lambda: all(k in SRC for k in ("reason: %s", "phase: %s", "calls_executed: %s",
+                                    "attempts_passed: %s", "preflight_verdict: none",
+                                    "receipt_written: no", "gate_authorization: none")))
+case("POSTLOOP the phase is switched to post-loop after the call loop",
+     lambda: 'PHASE="post-loop"' in SRC
+             and SRC.index('PHASE="post-loop"') > SRC.index('PHASE="call"'))
+
+case("POSTLOOP the halt message no longer claims a Void consumes no call",
+     lambda: "does not consume a call" not in SRC
+             and "remain recorded" in SRC and "calls_executed" in SRC)
+case("POSTLOOP the completion-marker write is itself checked",
+     lambda: "COMPLETE_MARKER_WRITE_FAILED" in SRC and "COMPLETE_MARKER_CONTENT" in SRC)
+case("POSTLOOP every post-claim Void routes through record_root_void",
+     lambda: "record_root_void" in SRC and SRC.count("record_root_void") >= 2)
+
+
+# ---------- 4. a REAL positive gate control ----------------------------------
+
+def _three_role_fixture(tmp):
+    """Production preflight + x1-baseline + x1-treatment, each properly
+    registered in one synthetic lock with its own commit and profile, and the
+    treatment carrying the exact registered nine-path S6 state.
+
+    The arm checkouts carry the REAL rule files, not stubs: the arm validation
+    runs check-rule-scoping, which reads actual `paths:` frontmatter. A stub rule
+    with no frontmatter trips S2 for reasons that have nothing to do with the
+    gate, so a stub fixture could never produce a genuine OPEN.
+    """
+    res, prod = _built(tmp)
+    import probe_gate
+    lock_path = pathlib.Path(CPRCPT._TEST_LOCK_OVERRIDE)
+    lock = json.loads(lock_path.read_text())
+
+    arms = {}
+    for arm in ("x1-baseline", "x1-treatment"):
+        wt = tmp / "base" / arm
+        shutil.copytree(prod, wt, symlinks=True)
+        real_rules = REPO / ".claude" / "rules"
+        for f in (wt / ".claude" / "rules").glob("*.md"):
+            src = real_rules / f.name
+            if src.is_file():
+                f.write_bytes(src.read_bytes())
+            else:
+                f.unlink()                    # not a real rule; do not invent one
+        subprocess.run(["git", "-C", str(wt), "add", "-A"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(wt), "-c", "user.email=t@t", "-c",
+                        "user.name=t", "commit", "-q", "-m", "real rules"], check=True)
+        if arm == "x1-treatment":
+            mg = wt / ".claude" / "rules" / "meta-governance.md"
+            body = mg.read_text()
+            mg.write_text("---\npaths:\n"
+                          + "".join(f'  - "{x}"\n' for x in NINE) + "---\n\n" + body)
+            subprocess.run(["git", "-C", str(wt), "add", "-A"], check=True,
+                           capture_output=True)
+        subprocess.run(["git", "-C", str(wt), "-c", "user.email=t@t", "-c",
+                        "user.name=t", "commit", "-q", "--allow-empty",
+                        "-m", f"{arm} base"], check=True)
+        head = subprocess.run(["git", "-C", str(wt), "rev-parse", "HEAD"],
+                              capture_output=True, text=True).stdout.strip()
+        lock["bases"][arm] = {"commit": head}
+        lock["profiles"][arm] = hashlib.sha256(
+            (REPO / "eval" / "profiles" / f"{arm}.json").read_bytes()).hexdigest()
+        arms[arm] = wt
+    lock_path.write_text(json.dumps(lock))
+    return res, prod, arms
+
+
+def _full_gate_open() -> bool:
+    """THE positive control: the complete reason list must be EMPTY for both
+    arms. No filtering."""
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td)
+        res, prod, arms = _three_role_fixture(tmp)
+        for arm, wt in arms.items():
+            reasons = CPGATE.check(arm, prod, wt, res)
+            if reasons:
+                print(f"      [{arm}] {reasons}")
+                return False
+        return True
+
+
+case("POSITIVE GATE x1-baseline and x1-treatment BOTH return an EMPTY reason "
+     "list with properly registered inputs", _full_gate_open)
+
+
+def _neg(arm, mutate) -> bool:
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td)
+        res, prod, arms = _three_role_fixture(tmp)
+        if CPGATE.check(arm, prod, arms[arm], res):
+            return False
+        mutate(arms[arm], tmp)
+        return bool(CPGATE.check(arm, prod, arms[arm], res))
+
+
+case("NEGATIVE a wrong baseline commit LOCKS",
+     lambda: _neg("x1-baseline", lambda wt, tmp: subprocess.run(
+         ["git", "-C", str(wt), "-c", "user.email=t@t", "-c", "user.name=t",
+          "commit", "-q", "--allow-empty", "-m", "moved"], check=True)))
+case("NEGATIVE a wrong treatment commit LOCKS",
+     lambda: _neg("x1-treatment", lambda wt, tmp: subprocess.run(
+         ["git", "-C", str(wt), "-c", "user.email=t@t", "-c", "user.name=t",
+          "commit", "-q", "--allow-empty", "-m", "moved"], check=True)))
+case("NEGATIVE a dirty arm checkout LOCKS",
+     lambda: _neg("x1-baseline", lambda wt, tmp: (wt / "dirt.txt").write_text("d\n")))
+
+
+def _missing_treatment_paths() -> bool:
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td)
+        res, prod, arms = _three_role_fixture(tmp)
+        wt = arms["x1-treatment"]
+        if CPGATE.check("x1-treatment", prod, wt, res):
+            return False
+        mg = wt / ".claude" / "rules" / "meta-governance.md"
+        mg.write_text(mg.read_text().replace('  - "guide/**"\n', ""))
+        subprocess.run(["git", "-C", str(wt), "add", "-A"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(wt), "-c", "user.email=t@t", "-c",
+                        "user.name=t", "commit", "-q", "-m", "drop one path"], check=True)
+        return bool(CPGATE.check("x1-treatment", prod, wt, res))
+
+
+case("NEGATIVE a treatment missing one of the nine registered paths LOCKS",
+     _missing_treatment_paths)
+
+
+def _treatment_commit_never_compared() -> bool:
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td)
+        res, prod, arms = _three_role_fixture(tmp)
+        ph = subprocess.run(["git", "-C", str(prod), "rev-parse", "HEAD"],
+                            capture_output=True, text=True).stdout.strip()
+        th = subprocess.run(["git", "-C", str(arms["x1-treatment"]), "rev-parse", "HEAD"],
+                            capture_output=True, text=True).stdout.strip()
+        return ph != th and CPGATE.check("x1-treatment", prod, arms["x1-treatment"], res) == []
+
+
+case("POSITIVE the treatment commit differs from the production receipt commit "
+     "and the gate still opens", _treatment_commit_never_compared)
 
 
 def main() -> int:

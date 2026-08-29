@@ -237,21 +237,55 @@ def sanitized_env() -> dict:
     return e
 
 
-def canonical_inputs_check(arm: str, worktree: pathlib.Path) -> list[str]:
-    """Run the registered immutable-input validation with a sanitized
-    environment and the canonical public lock."""
+def canonical_inputs_record(arm: str, worktree: pathlib.Path) -> dict | None:
+    """THE helper: run the sanitized canonical check and return its COMPLETE
+    semantic record, exactly as the runner would have stored it.
+
+    Returning the whole object -- not a pass/fail -- is what lets stored evidence
+    be compared field for field. Checking only `void` and `reasons` accepted an
+    `observed` block that had been replaced wholesale with something internally
+    contradictory, because nothing ever compared it to anything.
+    """
     r = subprocess.run(
         [sys.executable, str(REPO / "eval" / "probe_gate.py"), "check-inputs",
          "--arm", arm, "--worktree", str(worktree), "--json"],
         capture_output=True, text=True, env=sanitized_env())
-    if r.returncode == 0:
-        return []
     try:
-        d = json.loads(r.stdout)
-        return [f"INPUTS[{arm}]: {x}" for x in d.get("reasons", [])] or \
-               [f"INPUTS[{arm}]: validation failed"]
+        return json.loads(r.stdout)
     except json.JSONDecodeError:
-        return [f"INPUTS[{arm}]: validation failed (exit {r.returncode})"]
+        return None
+
+
+def canonical_inputs_check(arm: str, worktree: pathlib.Path) -> list[str]:
+    rec = canonical_inputs_record(arm, worktree)
+    if rec is None:
+        return [f"INPUTS[{arm}]: validation produced unparseable output"]
+    if rec.get("void") is False and not rec.get("reasons"):
+        return []
+    return [f"INPUTS[{arm}]: {x}" for x in rec.get("reasons", [])] or \
+           [f"INPUTS[{arm}]: validation failed"]
+
+
+def compare_stored_record(label: str, stored, fresh: dict) -> list[str]:
+    """Exact semantic equality: keys, types, and every nested value."""
+    problems: list[str] = []
+    if not isinstance(stored, dict):
+        return [f"{label}: stored record is {type(stored).__name__}, not an object"]
+    if stored.get("void") is not False:
+        problems.append(f"{label}: `void` is not exactly boolean false")
+    if stored.get("reasons") != []:
+        problems.append(f"{label}: `reasons` is not exactly an empty list")
+    for k in sorted(set(fresh) - set(stored)):
+        problems.append(f"{label}: missing field {k!r}")
+    for k in sorted(set(stored) - set(fresh)):
+        problems.append(f"{label}: unexpected field {k!r}")
+    for k in sorted(set(stored) & set(fresh)):
+        if type(stored[k]) is not type(fresh[k]):
+            problems.append(f"{label}: {k!r} is {type(stored[k]).__name__}, "
+                            f"expected {type(fresh[k]).__name__}")
+        elif stored[k] != fresh[k]:
+            problems.append(f"{label}: {k!r} does not equal the freshly derived value")
+    return problems
 
 
 def validate_results_inventory(results: pathlib.Path) -> list[str]:
@@ -351,8 +385,7 @@ def audit_attempts(attempts: list[pathlib.Path], results: pathlib.Path,
             else:
                 if stored_c.get("void") is not False or stored_c.get("reasons"):
                     problems.append(f"ATTEMPT_CONTRACT_ARTIFACT: {a.name} stored "
-                                    f"execution-contract.json records a Void, which "
-                                    f"contradicts the re-derived contract")
+                                    f"execution-contract.json records a Void")
         if sha_file(a / "prompt.txt") != EXPECTED_PROMPT_SHA:
             problems.append(f"ATTEMPT_PROMPT_SHA: {a.name}")
         # re-run the unchanged verifier against the archived log
@@ -397,24 +430,25 @@ def audit_attempts(attempts: list[pathlib.Path], results: pathlib.Path,
         if v.is_file() and v.read_bytes() != b"PASS\n":
             problems.append(f"ATTEMPT_VERDICT_BYTES: {a.name} VERDICT.txt is not "
                             f"byte-exact 'PASS\\n'")
+        fresh_rec = canonical_inputs_record("production", worktree)
+        if fresh_rec is None:
+            problems.append(f"ATTEMPT_INPUTS_UNDERIVABLE: {a.name}")
+        elif fresh_rec.get("void") is not False or fresh_rec.get("reasons"):
+            problems.append(f"ATTEMPT_INPUTS_STALE: {a.name}: the production "
+                            f"worktree no longer satisfies the canonical inputs")
         for name in ("immutable-inputs.json", "immutable-inputs-after.json"):
             f = a / name
             if not f.is_file():
-                problems.append(f"ATTEMPT_NO_{name.upper().replace('-', '_').replace('.', '_')}: {a.name}")
+                problems.append(f"ATTEMPT_INPUTS_ABSENT: {a.name}/{name}")
                 continue
             try:
                 rec = json.loads(f.read_text())
             except json.JSONDecodeError as e:
                 problems.append(f"ATTEMPT_INPUTS_MALFORMED: {a.name}/{name}: {e}")
                 continue
-            if rec.get("void") is not False or rec.get("reasons"):
-                problems.append(f"ATTEMPT_INPUTS_RECORD: {a.name}/{name} records a "
-                                f"failure")
-        fresh_inputs = canonical_inputs_check("production", worktree)
-        if fresh_inputs:
-            problems.append(f"ATTEMPT_INPUTS_STALE: {a.name}: the production "
-                            f"worktree no longer satisfies the canonical inputs "
-                            f"({fresh_inputs[0]})")
+            if fresh_rec is not None:
+                problems += [f"ATTEMPT_INPUTS[{a.name}/{name}] {x.split(': ', 1)[-1]}"
+                             for x in compare_stored_record(name, rec, fresh_rec)]
         for name in ("git-status.before", "git-status.after"):
             f = a / name
             if not f.is_file():
@@ -440,11 +474,20 @@ def audit_attempts(attempts: list[pathlib.Path], results: pathlib.Path,
             except json.JSONDecodeError:
                 pass
             else:
-                for fk in ("reads", "final_text", "models", "distinct_request_ids",
-                           "child_exit", "watchdog_fired", "total_cost_usd"):
-                    if fk in facts and sc_d.get("facts", {}).get(fk) != facts[fk]:
-                        problems.append(f"ATTEMPT_CONTRACT_FACTS: {a.name} stored "
-                                        f"fact {fk!r} contradicts re-derivation")
+                # The complete expected object, reconstructed from re-derivation.
+                # Comparing an allowlist of seven fact keys accepted extra,
+                # missing and mistyped facts, so the stored contract could
+                # contradict the run it claims to describe.
+                # Normalise through the SAME serialisation the runner used, so
+                # a pure encoding artifact (a tuple becoming a list on
+                # round-trip) is not mistaken for a semantic contradiction. The
+                # comparison stays exact; only the encoding is equalised.
+                expected = json.loads(json.dumps(
+                    {"void": bool(reasons), "reasons": reasons, "facts": facts},
+                    default=str))
+                problems += [f"ATTEMPT_CONTRACT_OBJECT[{a.name}] {x.split(': ', 1)[-1]}"
+                             for x in compare_stored_record("execution-contract.json",
+                                                            sc_d, expected)]
 
         prof = json.loads(profile.read_text())
         if fresh["startup"] != sorted(prof["startup"]["required"]):

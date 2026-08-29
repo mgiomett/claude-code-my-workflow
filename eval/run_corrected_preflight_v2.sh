@@ -86,13 +86,44 @@ WALLCLOCK="${PROBE_WALLCLOCK:-900}"
 OKC=0; FAILC=1; VOIDC=3; REFUSED=9
 
 say() { printf '  %s\n' "$*"; }
-OUT=""
+
+# Explicit phase and call-count state. Without it a post-loop failure had no
+# attempt scope to write into, so three of the four post-loop Void paths left no
+# record at all; and the halt message claimed no call had been consumed even when
+# two had, which is simply false about execution and cost.
+OUT=""                 # the current attempt directory, "" outside the loop
+PHASE="preflight"      # preflight | call | post-loop
+CALLS_EXECUTED=0       # model calls actually launched
+CALLS_PASSED=0         # attempts that scored PASS
+
+record_root_void() {
+  # Every post-claim Void is recorded mechanically at the results root.
+  [ -d "$RESULTS" ] || return 0
+  { printf 'TRANCHE VOID\n'
+    printf 'reason: %s\n' "$1"
+    printf 'phase: %s\n' "$PHASE"
+    printf 'calls_executed: %s\n' "$CALLS_EXECUTED"
+    printf 'attempts_passed: %s\n' "$CALLS_PASSED"
+    printf 'preflight_verdict: none\n'
+    printf 'receipt_written: no\n'
+    printf 'gate_authorization: none\n'
+  } >> "$RESULTS/TRANCHE-VOID.txt"
+}
+
 die_void() {
-  [ -n "$OUT" ] && { printf '%s\n' "$1" >> "$OUT/VOID-REASONS.txt"; echo VOID > "$OUT/VERDICT.txt"; }
+  # Attempt-level Voids stay inside their attempt; anything after the loop is
+  # recorded at the root, where there is no attempt to own it.
+  if [ -n "$OUT" ]; then
+    printf '%s\n' "$1" >> "$OUT/VOID-REASONS.txt"
+    echo VOID > "$OUT/VERDICT.txt"
+  fi
+  record_root_void "$1"
   say "VOID: $1"
-  say "HALTED with NO preflight verdict. A Void does not consume a call, and"
-  say "there is no automatic retry or resumption; review and new approval are"
-  say "required. The claim is retained."
+  say "HALTED with NO preflight verdict. $CALLS_EXECUTED call(s) were executed and"
+  say "remain recorded; $CALLS_PASSED attempt(s) passed and are NOT relabelled."
+  say "No receipt was written and no gate authorization resulted. No automatic"
+  say "retry or resumption is authorized; review and new approval are required."
+  say "The claim is retained."
   exit $VOIDC
 }
 die_fail() {
@@ -169,6 +200,7 @@ for N in $(seq 1 $CALLS); do
   OUT="$RESULTS/attempt-$(printf '%03d' $A)"
   mkdir "$OUT" 2>/dev/null || die_refused "attempt allocation collided at $OUT"
   RUN="cpf2-$(printf '%03d' $A)"
+  PHASE="call"
   say ""; say "call $N of $CALLS -> $OUT"
 
   BEFORE="$(identity)" || die_void "EXE_UNRESOLVED"
@@ -223,6 +255,7 @@ PROMPT
   WD_FLAG="$OUT/.watchdog-fired"
   ( sleep "$WALLCLOCK"; if kill -0 "$CPID" 2>/dev/null; then
       : > "$WD_FLAG"; kill -TERM "$CPID" 2>/dev/null; fi ) >/dev/null 2>&1 </dev/null & WDPID=$!
+  CALLS_EXECUTED=$((CALLS_EXECUTED+1))
   wait "$CPID"; CHILD_EXIT=$?
   pkill -P "$WDPID" 2>/dev/null; kill "$WDPID" 2>/dev/null; wait "$WDPID" 2>/dev/null
   WATCHDOG_FIRED=false; [ -e "$WD_FLAG" ] && WATCHDOG_FIRED=true
@@ -280,7 +313,8 @@ open('$OUT/VOID-REASONS.txt','a').write('\n'.join(d['reasons'])+'\n')
     || die_void "EVIDENCE: the log does not classify cleanly"
 
   case "$VRC" in
-    0) PASSED=$((PASSED+1)); echo "PASS" > "$OUT/VERDICT.txt"; say "call $N: PASS" ;;
+    0) PASSED=$((PASSED+1)); CALLS_PASSED=$((CALLS_PASSED+1))
+       echo "PASS" > "$OUT/VERDICT.txt"; say "call $N: PASS" ;;
     1) die_fail "call $N is execution-valid and does NOT match the corrected profile" ;;
     3) die_void "VERIFIER_VOID: $(tail -2 "$OUT/verifier-output.txt" | head -1)" ;;
     *) die_void "VERIFIER_UNCLASSIFIABLE: unexpected exit $VRC" ;;
@@ -299,7 +333,7 @@ done
 # overwrite attempt-002's VERDICT with VOID: that attempt genuinely passed, and
 # relabelling it would misdescribe the evidence. A post-loop failure is a
 # tranche-level Void, recorded at the results root.
-LAST_OUT="$OUT"; OUT=""
+LAST_OUT="$OUT"; OUT=""; PHASE="post-loop"
 
 # ---- final identity revalidation, then the receipt ---------------------------
 python3 "$REPO/eval/corrected_preflight_v2_runtime.py" verify >/dev/null 2>&1 \
@@ -311,12 +345,16 @@ python3 "$REPO/eval/corrected_preflight_v2_design.py" verify --worktree "$WT" >/
 
 python3 "$REPO/eval/corrected_preflight_v2_receipt.py" write \
     --attempts "$RESULTS"/attempt-* --worktree "$WT" \
-    --out "$RESULTS/$RECEIPT_NAME" || {
-  printf 'RECEIPT_REFUSED after two passing calls\n' >> "$RESULTS/TRANCHE-VOID.txt"
-  die_void "RECEIPT_REFUSED"
-}
+    --out "$RESULTS/$RECEIPT_NAME" || die_void "RECEIPT_REFUSED: the receipt writer refused to mint"
 
-echo "corrected-preflight-v2 PASSED with $CALLS consecutive valid calls." > "$RESULTS/PREFLIGHT-COMPLETE"
+printf 'corrected-preflight-v2 PASSED with %s consecutive valid calls.\n' "$CALLS" \
+  > "$RESULTS/PREFLIGHT-COMPLETE" \
+  || die_void "COMPLETE_MARKER_WRITE_FAILED"
+[ -f "$RESULTS/PREFLIGHT-COMPLETE" ] \
+  || die_void "COMPLETE_MARKER_WRITE_FAILED: the marker is absent after writing"
+grep -q "^corrected-preflight-v2 PASSED with $CALLS consecutive valid calls\.$" \
+    "$RESULTS/PREFLIGHT-COMPLETE" \
+  || die_void "COMPLETE_MARKER_CONTENT: the marker does not carry the exact text"
 say ""
 say "corrected-preflight-v2: PASS. Receipt at $RESULTS/$RECEIPT_NAME"
 say "This validates the loading INSTRUMENT only. It is not evidence that X1"
