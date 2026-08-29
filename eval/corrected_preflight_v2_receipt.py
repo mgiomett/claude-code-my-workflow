@@ -266,25 +266,50 @@ def canonical_inputs_check(arm: str, worktree: pathlib.Path) -> list[str]:
            [f"INPUTS[{arm}]: validation failed"]
 
 
-def compare_stored_record(label: str, stored, fresh: dict) -> list[str]:
-    """Exact semantic equality: keys, types, and every nested value."""
+def compare_structural(stored, expected, path: str = "$") -> list[str]:
+    """Recursive exact structural comparison.
+
+    Ordinary container equality is NOT a substitute for type checking. In Python
+    `False == 0` and `True == 1`, so a nested `!=` cannot tell a boolean from an
+    integer: changing `facts.child_exit` from `0` to `false` compared equal and
+    passed. Type identity is therefore asserted at EVERY node, not only the top
+    level, and containers are walked rather than compared wholesale.
+
+    Returns a JSON-style path for each mismatch.
+    """
     problems: list[str] = []
-    if not isinstance(stored, dict):
+    if type(stored) is not type(expected):
+        return [f"{path}: type is {type(stored).__name__}, expected "
+                f"{type(expected).__name__}"]
+    if isinstance(expected, dict):
+        for k in sorted(set(expected) - set(stored)):
+            problems.append(f"{path}.{k}: missing")
+        for k in sorted(set(stored) - set(expected)):
+            problems.append(f"{path}.{k}: unexpected")
+        for k in sorted(set(stored) & set(expected)):
+            problems += compare_structural(stored[k], expected[k], f"{path}.{k}")
+        return problems
+    if isinstance(expected, list):
+        if len(stored) != len(expected):
+            return [f"{path}: length {len(stored)}, expected {len(expected)}"]
+        for i, (s, e) in enumerate(zip(stored, expected)):
+            problems += compare_structural(s, e, f"{path}[{i}]")
+        return problems
+    if stored != expected:                       # scalars, after type identity
+        problems.append(f"{path}: value differs")
+    return problems
+
+
+def compare_stored_record(label: str, stored, expected: dict) -> list[str]:
+    """Exact semantic equality for a stored evidence record."""
+    problems: list[str] = []
+    if type(stored) is not dict:
         return [f"{label}: stored record is {type(stored).__name__}, not an object"]
     if stored.get("void") is not False:
         problems.append(f"{label}: `void` is not exactly boolean false")
-    if stored.get("reasons") != []:
+    if stored.get("reasons") != [] or type(stored.get("reasons")) is not list:
         problems.append(f"{label}: `reasons` is not exactly an empty list")
-    for k in sorted(set(fresh) - set(stored)):
-        problems.append(f"{label}: missing field {k!r}")
-    for k in sorted(set(stored) - set(fresh)):
-        problems.append(f"{label}: unexpected field {k!r}")
-    for k in sorted(set(stored) & set(fresh)):
-        if type(stored[k]) is not type(fresh[k]):
-            problems.append(f"{label}: {k!r} is {type(stored[k]).__name__}, "
-                            f"expected {type(fresh[k]).__name__}")
-        elif stored[k] != fresh[k]:
-            problems.append(f"{label}: {k!r} does not equal the freshly derived value")
+    problems += [f"{label}: {x}" for x in compare_structural(stored, expected)]
     return problems
 
 

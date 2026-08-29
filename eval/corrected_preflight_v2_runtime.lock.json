@@ -2,9 +2,9 @@
   "schema_version": "1.0.0",
   "note": "Corrected-preflight-v2 runtime lock. Enforced before the first call, after every call, and before scoring and recording. Disjoint from the production and diagnostic locks.",
   "runtime_identity": {
-    "eval/run_corrected_preflight_v2.sh": "6904eecdeab84f66d71c5271b08248b113a8b1a541c9caa17b9767464ec4988f",
+    "eval/run_corrected_preflight_v2.sh": "16b75bf98553fb66ca6ccf41ccf93bb538fd203ca75c0f4a34c4ea7d4f71c3c0",
     "eval/corrected_preflight_v2_contract.py": "39edbe30be62bb98db607f8eb7a9302e768a06790fd7029ba5fdaeff75011a31",
-    "eval/corrected_preflight_v2_receipt.py": "8e7a91690650803793cbb37f00852249611eca81e7e1622511319a7bbd325386",
+    "eval/corrected_preflight_v2_receipt.py": "6c826b007f1472b8bd6caf5cd8492313e8fac20a9f3711fa40a79cee73f0b8b8",
     "eval/corrected_preflight_v2_gate.py": "4de9898d737d01998d4d27a7beebea5afc5d8b82aec7e1a05f4888fe33ef0c4b",
     "eval/corrected_preflight_v2_runtime.py": "dca357b847339229d379e1341160eb76305abfd5528d9d46d7fd8cf3451741e8",
     "eval/corrected_preflight_v2_design.py": "14f5b2ff551ce5bc43403b764455ec8b2c1b508266a3d940cef444b1f39f4a1e",

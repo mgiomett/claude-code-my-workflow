@@ -95,19 +95,35 @@ OUT=""                 # the current attempt directory, "" outside the loop
 PHASE="preflight"      # preflight | call | post-loop
 CALLS_EXECUTED=0       # model calls actually launched
 CALLS_PASSED=0         # attempts that scored PASS
+RECEIPT_WRITTEN=0      # 1 only after the receipt writer returns successfully
+
+# The root-Void record is formatted by one deterministic helper so its content
+# can be tested directly for both receipt states, without mutating anything
+# registered to force a marker failure.
+format_root_void() {   # $1 reason  $2 phase  $3 calls  $4 passed  $5 receipt_written
+  printf 'TRANCHE VOID\n'
+  printf 'reason: %s\n' "$1"
+  printf 'phase: %s\n' "$2"
+  printf 'calls_executed: %s\n' "$3"
+  printf 'attempts_passed: %s\n' "$4"
+  printf 'preflight_verdict: none\n'
+  if [ "$5" = "1" ]; then
+    printf 'receipt_written: yes\n'
+    printf 'receipt_status: incomplete/unusable -- written, then the run voided\n'
+    printf 'receipt_preserved_as_evidence: yes\n'
+  else
+    printf 'receipt_written: no\n'
+  fi
+  printf 'gate_authorization: none\n'
+}
 
 record_root_void() {
-  # Every post-claim Void is recorded mechanically at the results root.
+  # Every post-claim Void is recorded mechanically at the results root, with the
+  # ACTUAL receipt state. Hardcoding "receipt_written: no" made the record false
+  # whenever the receipt had been minted and a later step failed.
   [ -d "$RESULTS" ] || return 0
-  { printf 'TRANCHE VOID\n'
-    printf 'reason: %s\n' "$1"
-    printf 'phase: %s\n' "$PHASE"
-    printf 'calls_executed: %s\n' "$CALLS_EXECUTED"
-    printf 'attempts_passed: %s\n' "$CALLS_PASSED"
-    printf 'preflight_verdict: none\n'
-    printf 'receipt_written: no\n'
-    printf 'gate_authorization: none\n'
-  } >> "$RESULTS/TRANCHE-VOID.txt"
+  format_root_void "$1" "$PHASE" "$CALLS_EXECUTED" "$CALLS_PASSED" \
+      "$RECEIPT_WRITTEN" >> "$RESULTS/TRANCHE-VOID.txt"
 }
 
 die_void() {
@@ -121,9 +137,15 @@ die_void() {
   say "VOID: $1"
   say "HALTED with NO preflight verdict. $CALLS_EXECUTED call(s) were executed and"
   say "remain recorded; $CALLS_PASSED attempt(s) passed and are NOT relabelled."
-  say "No receipt was written and no gate authorization resulted. No automatic"
-  say "retry or resumption is authorized; review and new approval are required."
-  say "The claim is retained."
+  if [ "$RECEIPT_WRITTEN" = "1" ]; then
+    say "A receipt artifact WAS written before this failure. It is incomplete and"
+    say "unusable: it is preserved as evidence, never deleted or overwritten, and"
+    say "the missing or invalid completion marker keeps the gate LOCKED."
+  else
+    say "No receipt was written."
+  fi
+  say "No gate authorization resulted. No automatic retry or resumption is"
+  say "authorized; review and new approval are required. The claim is retained."
   exit $VOIDC
 }
 die_fail() {
@@ -346,6 +368,8 @@ python3 "$REPO/eval/corrected_preflight_v2_design.py" verify --worktree "$WT" >/
 python3 "$REPO/eval/corrected_preflight_v2_receipt.py" write \
     --attempts "$RESULTS"/attempt-* --worktree "$WT" \
     --out "$RESULTS/$RECEIPT_NAME" || die_void "RECEIPT_REFUSED: the receipt writer refused to mint"
+RECEIPT_WRITTEN=1      # set ONLY after the writer returned successfully
+PHASE="post-receipt"
 
 printf 'corrected-preflight-v2 PASSED with %s consecutive valid calls.\n' "$CALLS" \
   > "$RESULTS/PREFLIGHT-COMPLETE" \

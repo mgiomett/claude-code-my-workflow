@@ -1581,6 +1581,164 @@ case("POSITIVE the treatment commit differs from the production receipt commit "
      "and the gate still opens", _treatment_commit_never_compared)
 
 
+# =============================================================================
+# Recursive structural comparison, and truthful receipt state on Void
+# =============================================================================
+
+CS = CPRCPT.compare_structural
+
+
+# ---------- 1. the comparator itself -----------------------------------------
+
+case("RECURSIVE int 0 vs boolean false is REJECTED at a nested node",
+     lambda: any("type is bool" in x for x in
+                 CS({"facts": {"child_exit": False}}, {"facts": {"child_exit": 0}})))
+case("RECURSIVE boolean false vs int 0 is REJECTED at a nested node",
+     lambda: any("type is int" in x for x in
+                 CS({"facts": {"watchdog_fired": 0}}, {"facts": {"watchdog_fired": False}})))
+case("RECURSIVE int 1 vs boolean true is REJECTED at a nested node",
+     lambda: any("type is bool" in x for x in CS({"a": {"b": True}}, {"a": {"b": 1}})))
+case("RECURSIVE a nested extra key is REJECTED",
+     lambda: CS({"a": {"b": 1, "c": 2}}, {"a": {"b": 1}}) == ["$.a.c: unexpected"])
+case("RECURSIVE a nested missing key is REJECTED",
+     lambda: CS({"a": {"b": 1}}, {"a": {"b": 1, "c": 2}}) == ["$.a.c: missing"])
+case("RECURSIVE a nested list element TYPE change is REJECTED",
+     lambda: any("[1]" in x and "type is str" in x for x in CS({"a": [1, "2"]}, {"a": [1, 2]})))
+case("RECURSIVE a nested list ORDER change is REJECTED",
+     lambda: CS({"a": [2, 1]}, {"a": [1, 2]}) != [])
+case("RECURSIVE a nested list LENGTH change is REJECTED",
+     lambda: any("length" in x for x in CS({"a": [1]}, {"a": [1, 2]})))
+case("RECURSIVE an exact round-trip is ACCEPTED (positive control)",
+     lambda: CS({"a": {"b": [1, True, "x"], "c": {"d": 0}}},
+                {"a": {"b": [1, True, "x"], "c": {"d": 0}}}) == [])
+case("RECURSIVE mismatches report a JSON-style path",
+     lambda: CS({"a": {"b": [{"c": 1}]}}, {"a": {"b": [{"c": "1"}]}})[0].startswith("$.a.b[0].c:"))
+case("RECURSIVE container equality is not used as a type check",
+     lambda: "compare_structural" in (REPO / "eval" / "corrected_preflight_v2_receipt.py").read_text()
+             and CS({"x": 0}, {"x": False}) != [])
+
+
+# ---------- the same, end to end through a real receipt ----------------------
+
+case("NESTED facts.child_exit 0 -> false is REJECTED by receipt and gate",
+     lambda: _stored("attempt-001", "execution-contract.json",
+                     lambda d: d["facts"].__setitem__("child_exit", False)))
+case("NESTED facts.watchdog_fired false -> 0 is REJECTED by receipt and gate",
+     lambda: _stored("attempt-002", "execution-contract.json",
+                     lambda d: d["facts"].__setitem__("watchdog_fired", 0)))
+case("NESTED a nested list element type change is REJECTED end to end",
+     lambda: _stored("attempt-001", "execution-contract.json",
+                     lambda d: d["facts"].__setitem__("models", [1])))
+case("NESTED a nested observed key type change is REJECTED end to end",
+     lambda: _stored("attempt-002", "immutable-inputs.json",
+                     lambda d: d["observed"].__setitem__("arm", 0)))
+
+
+def _round_trip_control() -> bool:
+    """A receipt whose artifacts are rewritten with identical content still
+    verifies -- so the rejections above are about content, not about touching."""
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td); res, wt = _built(tmp)
+        rp = res / CPRCPT.RECEIPT_NAME
+        f = res / "attempt-001" / "execution-contract.json"
+        f.write_text(json.dumps(json.loads(f.read_text())))
+        _remanifest_and_rebind(res, "attempt-001", rp)
+        return CPRCPT.verify_receipt(rp, wt) == []
+
+
+case("NESTED an identical-content rewrite still verifies (positive control)",
+     _round_trip_control)
+
+
+# ---------- 2. truthful receipt state in the root Void record ----------------
+
+def _root_void_record(receipt_written: str) -> str:
+    """Call the runner's own formatter directly, for both receipt states.
+
+    Forcing a real marker failure would mean mutating something registered, so
+    the formatting helper is extracted and tested instead -- exactly the
+    fallback the instruction allows.
+    """
+    src = SRC[SRC.index("format_root_void() {"):]
+    src = src[:src.index("\n}\n") + 3]
+    with tempfile.TemporaryDirectory() as td:
+        f = pathlib.Path(td) / "h.sh"; f.write_text(src)
+        r = subprocess.run(
+            ["bash", "-c", f"source '{f}'; format_root_void "
+                           f"'COMPLETE_MARKER_WRITE_FAILED' 'post-receipt' 2 2 {receipt_written}"],
+            capture_output=True, text=True)
+        return r.stdout
+
+
+case("VOIDREC receipt_written: no when no receipt was minted",
+     lambda: "receipt_written: no" in _root_void_record("0")
+             and "receipt_written: yes" not in _root_void_record("0"))
+case("VOIDREC receipt_written: yes after the receipt was minted",
+     lambda: "receipt_written: yes" in _root_void_record("1"))
+case("VOIDREC the minted-then-void record calls the receipt incomplete/unusable",
+     lambda: "incomplete/unusable" in _root_void_record("1"))
+case("VOIDREC the minted-then-void record says it is preserved as evidence",
+     lambda: "receipt_preserved_as_evidence: yes" in _root_void_record("1"))
+case("VOIDREC gate_authorization: none in BOTH states",
+     lambda: all("gate_authorization: none" in _root_void_record(s) for s in ("0", "1")))
+case("VOIDREC the call count and attempts passed appear in BOTH states",
+     lambda: all("calls_executed: 2" in _root_void_record(s)
+                 and "attempts_passed: 2" in _root_void_record(s) for s in ("0", "1")))
+
+case("VOIDREC RECEIPT_WRITTEN starts at 0 and is set only after a successful mint",
+     lambda: "RECEIPT_WRITTEN=0" in SRC
+             and SRC.index("RECEIPT_WRITTEN=1") > SRC.index("corrected_preflight_v2_receipt.py")
+             and "set ONLY after the writer returned successfully" in SRC)
+case("VOIDREC the halt message never claims no receipt when one exists",
+     lambda: 'if [ "$RECEIPT_WRITTEN" = "1" ]; then' in SRC
+             and "A receipt artifact WAS written" in SRC
+             and SRC.count('say "No receipt was written."') == 1)
+case("VOIDREC the runner never deletes or overwrites a written receipt",
+     lambda: not re.search(r"(rm|mv|>)\s*[^|\n]*\$RECEIPT_NAME", CODE.replace(
+         '--out "$RESULTS/$RECEIPT_NAME"', "")))
+case("VOIDREC a Void before the receipt reports receipt_written: no",
+     lambda: "receipt_written: no" in _root_void_record("0"))
+
+
+def _refusal_records_no_receipt() -> bool:
+    """The live refusal path: two passes, mint refused, root record says no."""
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td); _wt(tmp)
+        old = (CPRCPT._TEST_LOCK_OVERRIDE, CPRCPT._TEST_PIN_OVERRIDE)
+        CPRCPT._TEST_LOCK_OVERRIDE = CPRCPT._TEST_PIN_OVERRIDE = None
+        try:
+            r = _run(_env(tmp), tmp)
+        finally:
+            CPRCPT._TEST_LOCK_OVERRIDE, CPRCPT._TEST_PIN_OVERRIDE = old
+        tv = (_res(tmp) / "TRANCHE-VOID.txt")
+        return (r.returncode == VOID and tv.is_file()
+                and "receipt_written: no" in tv.read_text()
+                and "gate_authorization: none" in tv.read_text()
+                and not _receipt(tmp).exists()
+                and all((a / "VERDICT.txt").read_bytes() == b"PASS\n"
+                        for a in _atts(tmp)))
+
+
+case("VOIDREC a live receipt refusal records receipt_written: no and keeps both "
+     "PASS verdicts", _refusal_records_no_receipt)
+
+
+def _incomplete_outcome_stays_locked() -> bool:
+    """A receipt without its completion marker keeps the gate LOCKED."""
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td); res, wt = _built(tmp)
+        if _receipt_side(CPGATE.check("x1-baseline", wt, wt, res)):
+            return False
+        (res / CPRCPT.COMPLETE_MARKER).unlink()
+        reasons = CPGATE.check("x1-baseline", wt, wt, res)
+        return (any("COMPLETE_MARKER_ABSENT" in r for r in reasons)
+                and (res / CPRCPT.RECEIPT_NAME).is_file())   # preserved, not deleted
+
+
+case("VOIDREC an incomplete post-receipt outcome keeps the gate LOCKED while the "
+     "receipt is preserved", _incomplete_outcome_stays_locked)
+
+
 def main() -> int:
     width = max(len(n) for n, _ in CASES)
     failed = 0
