@@ -24,6 +24,14 @@ TWO WORKTREES, NOT ONE
          inputs, via the unchanged probe_gate;
       3. the arm worktree's HEAD is never compared to the receipt's commit.
 
+NON-REDIRECTABLE VALIDATION
+    The gate used to shell out to `probe_gate.py` with an inherited environment,
+    so `PROBE_LOCK` could point "registered arm inputs" at a synthetic lock
+    registering whatever commit the caller liked. All canonical validation now
+    runs through `R.canonical_inputs_check`, which strips every `PROBE_*` /
+    `CPF2_*` variable and uses the canonical public lock. The synthetic suite
+    injects through a Python-internal seam the installed CLI cannot select.
+
 EXACTLY ONE RECEIPT
     Zero locks the gate, and so does more than one. "Any valid receipt wins"
     would let a valid receipt sit beside a stale or malformed one and still open
@@ -68,17 +76,24 @@ def check(arm: str, preflight_worktree: pathlib.Path, arm_worktree: pathlib.Path
                        f"picking a winner")
         return reasons
 
-    # 1. the receipt is verified against the PREFLIGHT worktree
-    problems = R.verify_receipt(receipts[0], preflight_worktree)
-    reasons += [f"{receipts[0].name}: {p}" for p in problems]
+    # Three INDEPENDENT checks. Each can fail on its own; none substitutes for
+    # another. All canonical validation runs with a sanitized environment against
+    # the canonical public lock, so a caller cannot redirect it with PROBE_LOCK,
+    # PROBE_TEST_MODE or any other PROBE_*/CPF2_* variable.
 
-    # 2. the ARM worktree is validated against that arm's own registered inputs
-    r = subprocess.run([sys.executable, str(REPO / "eval" / "probe_gate.py"),
-                        "check-inputs", "--arm", arm, "--worktree", str(arm_worktree)],
-                       capture_output=True, text=True)
-    if r.returncode != 0:
-        reasons.append(f"ARM_INPUTS: {arm} worktree {arm_worktree} does not match its "
-                       f"registered immutable inputs")
+    # 1. the receipt, verified against the PREFLIGHT worktree
+    reasons += [f"{receipts[0].name}: {p}"
+                for p in R.verify_receipt(receipts[0], preflight_worktree)]
+
+    # 2. the PRODUCTION preflight worktree against its registered inputs. The
+    #    receipt only compares a commit; it never checked that the checkout was
+    #    clean, correctly settled and undrifted.
+    reasons += [f"PREFLIGHT_{x}" for x in
+                R.canonical_inputs_check("production", preflight_worktree)]
+
+    # 3. the ARM worktree against THAT arm's registered inputs. Its commit is
+    #    deliberately never compared to the receipt's production commit.
+    reasons += [f"ARM_{x}" for x in R.canonical_inputs_check(arm, arm_worktree)]
     return reasons
 
 

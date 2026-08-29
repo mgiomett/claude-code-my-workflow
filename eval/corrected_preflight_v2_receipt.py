@@ -42,6 +42,7 @@ import hashlib
 import json
 import os
 import pathlib
+import re
 import subprocess
 import sys
 
@@ -138,6 +139,13 @@ def verify_manifest(attempt: pathlib.Path) -> list[str]:
         stored = json.loads(stored_bytes)
     except json.JSONDecodeError as e:
         return [f"MANIFEST_MALFORMED: {attempt.name}: {e}"]
+    if not isinstance(stored, dict) or not isinstance(stored.get("entries"), list):
+        return [f"MANIFEST_SCHEMA: {attempt.name} is not a manifest object with an "
+                f"entries list"]
+    for e in stored["entries"]:
+        if not (isinstance(e, dict) and isinstance(e.get("path"), str)
+                and isinstance(e.get("bytes"), int) and isinstance(e.get("sha256"), str)):
+            return [f"MANIFEST_SCHEMA: {attempt.name} has a malformed entry"]
     fresh = build_manifest(attempt)
     problems = []
     s = {e["path"]: (e["bytes"], e["sha256"]) for e in stored.get("entries", [])}
@@ -193,6 +201,85 @@ def check_design_constants(d: dict) -> list[str]:
 ATTEMPT_FIELDS = {"attempt", "attempt_manifest_sha256", "instructions_loaded_sha256",
                   "verifier_evidence_sha256", "observed_sets"}
 CANONICAL_ATTEMPTS = ["attempt-001", "attempt-002"]
+CLAIM_NAME = "CPF2-CLAIMED"
+COMPLETE_MARKER = "PREFLIGHT-COMPLETE"
+COMPLETE_TEXT = "corrected-preflight-v2 PASSED with 2 consecutive valid calls.\n"
+RECEIPT_NOTE = ("Validates the rule-loading instrument only. It is NOT "
+                "evidence that X1 works, and cannot be produced from "
+                "exploratory or original production artifacts.")
+HEX64 = re.compile(r"\A[0-9a-f]{64}\Z")
+
+# Python-internal test seam. Deliberately NOT an environment variable and NOT a
+# CLI flag: a live gate invocation cannot select it, so the canonical lock is not
+# redirectable at use time. The synthetic suite assigns it directly on the
+# module object.
+_TEST_LOCK_OVERRIDE: str | None = None
+_TEST_PIN_OVERRIDE: str | None = None
+
+
+def _pin() -> dict:
+    """The execution pin. The seam lets the synthetic suite point at a stub's
+    identity; it is module-internal, so the installed CLI cannot select it."""
+    p = pathlib.Path(_TEST_PIN_OVERRIDE) if _TEST_PIN_OVERRIDE else PIN
+    return json.loads(p.read_text()) if p.is_file() else {}
+
+# Every PROBE_*/CPF2_* variable is stripped before canonical validation, so a
+# live writer or gate cannot inherit a redirected lock, base, results root or
+# test-mode token from its caller's environment.
+SANITIZE_PREFIXES = ("PROBE_", "CPF2_", "CLAUDE_AUDIT_ARCHIVE")
+
+
+def sanitized_env() -> dict:
+    e = {k: v for k, v in os.environ.items()
+         if not any(k.startswith(p) or k == p for p in SANITIZE_PREFIXES)}
+    if _TEST_LOCK_OVERRIDE:
+        e["PROBE_LOCK"] = _TEST_LOCK_OVERRIDE
+    return e
+
+
+def canonical_inputs_check(arm: str, worktree: pathlib.Path) -> list[str]:
+    """Run the registered immutable-input validation with a sanitized
+    environment and the canonical public lock."""
+    r = subprocess.run(
+        [sys.executable, str(REPO / "eval" / "probe_gate.py"), "check-inputs",
+         "--arm", arm, "--worktree", str(worktree), "--json"],
+        capture_output=True, text=True, env=sanitized_env())
+    if r.returncode == 0:
+        return []
+    try:
+        d = json.loads(r.stdout)
+        return [f"INPUTS[{arm}]: {x}" for x in d.get("reasons", [])] or \
+               [f"INPUTS[{arm}]: validation failed"]
+    except json.JSONDecodeError:
+        return [f"INPUTS[{arm}]: validation failed (exit {r.returncode})"]
+
+
+def validate_results_inventory(results: pathlib.Path) -> list[str]:
+    """THE shared inventory validator: writer, verifier and gate all use it.
+
+    The registered maximum is exactly two calls, so the results root must contain
+    exactly attempt-001 and attempt-002 as real directories -- and nothing else
+    attempt-prefixed. Validating only the two entries the receipt happens to list
+    would let a third attempt sit unbound beside them, which is a third call the
+    authorization never granted.
+    """
+    problems: list[str] = []
+    if not results.is_dir():
+        return [f"RESULTS_ABSENT: {results}"]
+    found = sorted(p.name for p in results.iterdir() if p.name.startswith("attempt-"))
+    if found != CANONICAL_ATTEMPTS:
+        problems.append(f"INVENTORY: results root holds attempt-prefixed entries "
+                        f"{found}, expected exactly {CANONICAL_ATTEMPTS}")
+    for name in found:
+        p = results / name
+        if p.is_symlink():
+            problems.append(f"INVENTORY_SYMLINK: {name}")
+        elif not p.is_dir():
+            problems.append(f"INVENTORY_NOT_A_DIRECTORY: {name}")
+    for name in CANONICAL_ATTEMPTS:
+        if not (results / name).is_dir() or (results / name).is_symlink():
+            problems.append(f"INVENTORY_MISSING: {name} is not a real directory")
+    return problems
 
 
 def audit_attempts(attempts: list[pathlib.Path], results: pathlib.Path,
@@ -305,6 +392,60 @@ def audit_attempts(attempts: list[pathlib.Path], results: pathlib.Path,
             if stored != fresh:
                 problems.append(f"ATTEMPT_OBSERVED_SETS_MISMATCH: {a.name} stored "
                                 f"evidence does not re-derive from the raw log")
+        # --- D: revalidate, do not merely hash ------------------------------
+        v = a / "VERDICT.txt"
+        if v.is_file() and v.read_bytes() != b"PASS\n":
+            problems.append(f"ATTEMPT_VERDICT_BYTES: {a.name} VERDICT.txt is not "
+                            f"byte-exact 'PASS\\n'")
+        for name in ("immutable-inputs.json", "immutable-inputs-after.json"):
+            f = a / name
+            if not f.is_file():
+                problems.append(f"ATTEMPT_NO_{name.upper().replace('-', '_').replace('.', '_')}: {a.name}")
+                continue
+            try:
+                rec = json.loads(f.read_text())
+            except json.JSONDecodeError as e:
+                problems.append(f"ATTEMPT_INPUTS_MALFORMED: {a.name}/{name}: {e}")
+                continue
+            if rec.get("void") is not False or rec.get("reasons"):
+                problems.append(f"ATTEMPT_INPUTS_RECORD: {a.name}/{name} records a "
+                                f"failure")
+        fresh_inputs = canonical_inputs_check("production", worktree)
+        if fresh_inputs:
+            problems.append(f"ATTEMPT_INPUTS_STALE: {a.name}: the production "
+                            f"worktree no longer satisfies the canonical inputs "
+                            f"({fresh_inputs[0]})")
+        for name in ("git-status.before", "git-status.after"):
+            f = a / name
+            if not f.is_file():
+                problems.append(f"ATTEMPT_NO_GIT_STATUS: {a.name}/{name}")
+            elif f.read_bytes() != b"":
+                problems.append(f"ATTEMPT_GIT_STATUS: {a.name}/{name} is not empty")
+        ident = a / "execution-identity.txt"
+        if not ident.is_file():
+            problems.append(f"ATTEMPT_NO_IDENTITY: {a.name}")
+        else:
+            kv = dict(l.split("=", 1) for l in ident.read_text().splitlines() if "=" in l)
+            pin = _pin()
+            for k, want in (("claude_version_before", pin.get("claude_version_number")),
+                            ("claude_version_after", pin.get("claude_version_number")),
+                            ("claude_sha256_before", pin.get("sha256")),
+                            ("claude_sha256_after", pin.get("sha256"))):
+                if kv.get(k) != want:
+                    problems.append(f"ATTEMPT_IDENTITY: {a.name} {k} does not match "
+                                    f"the registered pin")
+        if sc.is_file():
+            try:
+                sc_d = json.loads(sc.read_text())
+            except json.JSONDecodeError:
+                pass
+            else:
+                for fk in ("reads", "final_text", "models", "distinct_request_ids",
+                           "child_exit", "watchdog_fired", "total_cost_usd"):
+                    if fk in facts and sc_d.get("facts", {}).get(fk) != facts[fk]:
+                        problems.append(f"ATTEMPT_CONTRACT_FACTS: {a.name} stored "
+                                        f"fact {fk!r} contradicts re-derivation")
+
         prof = json.loads(profile.read_text())
         if fresh["startup"] != sorted(prof["startup"]["required"]):
             problems.append(f"ATTEMPT_STARTUP_SET: {a.name} does not match the profile")
@@ -318,7 +459,11 @@ def build_receipt(attempts: list[pathlib.Path], worktree: pathlib.Path) -> dict:
     if len(attempts) != 2:
         raise SystemExit(f"REFUSED: a receipt binds exactly two attempts, got {len(attempts)}")
     results = attempts[0].resolve().parent
-    problems = audit_attempts(attempts, results, worktree)
+    problems = validate_results_inventory(results)
+    if not (results / CLAIM_NAME).is_dir():
+        problems.append(f"CLAIM_ABSENT: {CLAIM_NAME} must be retained at mint time")
+    problems += canonical_inputs_check("production", worktree)
+    problems += audit_attempts(attempts, results, worktree)
     if problems:
         raise SystemExit("REFUSED: " + "; ".join(problems))
     import corrected_preflight_v2_evidence as EV
@@ -378,6 +523,12 @@ def verify_receipt(receipt: pathlib.Path, worktree: pathlib.Path) -> list[str]:
         problems.append(f"RECEIPT_ATTEMPT_COUNT: exactly two required, got "
                         f"{len(atts) if isinstance(atts, list) else type(atts).__name__}")
         atts = []
+
+    if r.get("note") != RECEIPT_NOTE:
+        problems.append("RECEIPT_NOTE: the registered note value was altered")
+    for k, v in sorted(r.items()):
+        if k.endswith("_sha256") and isinstance(v, str) and not HEX64.match(v):
+            problems.append(f"RECEIPT_HASH_SYNTAX: {k} is not lowercase 64-hex")
 
     fresh = {**design_identities(), **runtime_identities()}
     required = set(fresh) | {"receipt_schema_version", "receipt_type", "attempts",
@@ -471,6 +622,17 @@ def verify_receipt(receipt: pathlib.Path, worktree: pathlib.Path) -> list[str]:
     # only proves an artifact has not changed since it was bound; it says nothing
     # about whether that artifact says PASS. A receipt whose attempts were
     # tampered with and re-manifested would otherwise verify clean.
+    problems += validate_results_inventory(root)
+    if not (root / CLAIM_NAME).is_dir():
+        problems.append(f"CLAIM_ABSENT: the retained {CLAIM_NAME} is required")
+    marker = root / COMPLETE_MARKER
+    if not marker.is_file():
+        problems.append(f"COMPLETE_MARKER_ABSENT: {COMPLETE_MARKER}")
+    elif marker.read_text() != COMPLETE_TEXT:
+        problems.append(f"COMPLETE_MARKER_ALTERED: {COMPLETE_MARKER} does not match "
+                        f"the exact text the runner writes")
+    problems += canonical_inputs_check("production", worktree)
+
     dirs = [root / a["attempt"] for a in atts
             if isinstance(a, dict) and isinstance(a.get("attempt"), str)
             and (root / a["attempt"]).is_dir()]

@@ -295,6 +295,12 @@ done
 
 [ "$PASSED" = "$CALLS" ] || die_void "INTERNAL: $PASSED of $CALLS passed but the loop completed"
 
+# Both calls passed. Clear OUT so a failure in the post-loop steps below cannot
+# overwrite attempt-002's VERDICT with VOID: that attempt genuinely passed, and
+# relabelling it would misdescribe the evidence. A post-loop failure is a
+# tranche-level Void, recorded at the results root.
+LAST_OUT="$OUT"; OUT=""
+
 # ---- final identity revalidation, then the receipt ---------------------------
 python3 "$REPO/eval/corrected_preflight_v2_runtime.py" verify >/dev/null 2>&1 \
   || die_void "CPF2_RUNTIME_AT_RECEIPT"
@@ -305,7 +311,10 @@ python3 "$REPO/eval/corrected_preflight_v2_design.py" verify --worktree "$WT" >/
 
 python3 "$REPO/eval/corrected_preflight_v2_receipt.py" write \
     --attempts "$RESULTS"/attempt-* --worktree "$WT" \
-    --out "$RESULTS/$RECEIPT_NAME" || die_void "RECEIPT_REFUSED"
+    --out "$RESULTS/$RECEIPT_NAME" || {
+  printf 'RECEIPT_REFUSED after two passing calls\n' >> "$RESULTS/TRANCHE-VOID.txt"
+  die_void "RECEIPT_REFUSED"
+}
 
 echo "corrected-preflight-v2 PASSED with $CALLS consecutive valid calls." > "$RESULTS/PREFLIGHT-COMPLETE"
 say ""

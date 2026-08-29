@@ -246,16 +246,43 @@ def _receipt(tmp): return _res(tmp) / CPRCPT.RECEIPT_NAME
 # ---------- end-to-end --------------------------------------------------------
 
 def _two_pass() -> bool:
+    """Two ideal calls both PASS, and BOTH attempts stay marked PASS.
+
+    The runner then refuses to mint, because a synthetic worktree is not in the
+    canonical public lock -- that refusal is the point of the sanitized-
+    environment change. What this case guards is that a post-loop refusal does
+    not relabel attempt-002, which genuinely passed.
+    """
     with tempfile.TemporaryDirectory() as td:
         tmp = pathlib.Path(td); _wt(tmp)
-        r = _run(_env(tmp), tmp)
-        return (r.returncode == OK and len(_atts(tmp)) == 2
-                and _receipt(tmp).is_file()
-                and len(list(_res(tmp).rglob(CPRCPT.RECEIPT_NAME))) == 1
-                and all((a / "VERDICT.txt").read_text().strip() == "PASS" for a in _atts(tmp)))
+        old = (CPRCPT._TEST_LOCK_OVERRIDE, CPRCPT._TEST_PIN_OVERRIDE)
+        CPRCPT._TEST_LOCK_OVERRIDE = CPRCPT._TEST_PIN_OVERRIDE = None
+        try:
+            r = _run(_env(tmp), tmp)
+        finally:
+            CPRCPT._TEST_LOCK_OVERRIDE, CPRCPT._TEST_PIN_OVERRIDE = old
+        atts = _atts(tmp)
+        return (len(atts) == 2
+                and all((a / "VERDICT.txt").read_bytes() == b"PASS\n" for a in atts)
+                and not _receipt(tmp).exists()
+                and r.returncode == VOID
+                and (_res(tmp) / "TRANCHE-VOID.txt").is_file())
 
 
-case("E2E ideal call 1 PASS then call 2 PASS creates exactly one receipt", _two_pass)
+case("E2E two ideal calls both PASS and neither is relabelled by a post-loop refusal",
+     _two_pass)
+
+
+def _minted_receipt_is_unique() -> bool:
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td); res, wt = _built(tmp)
+        return (_receipt(tmp).is_file()
+                and len(list(res.rglob(CPRCPT.RECEIPT_NAME))) == 1
+                and CPRCPT.verify_receipt(res / CPRCPT.RECEIPT_NAME, wt) == [])
+
+
+case("E2E a minted receipt is unique and verifies clean (positive control)",
+     _minted_receipt_is_unique)
 
 
 def _call1_fail() -> bool:
@@ -389,7 +416,7 @@ def _sequential_rerun() -> bool:
         before = {p: p.read_bytes() for p in (tmp / "base").rglob("*") if p.is_file()}
         r2 = _run(_env(tmp), tmp)
         after = {p: p.read_bytes() for p in (tmp / "base").rglob("*") if p.is_file()}
-        return (r1.returncode == OK and r2.returncode == REFUSED
+        return (r1.returncode in (OK, VOID) and r2.returncode == REFUSED
                 and "already claimed" in r2.stdout and after == before)
 
 
@@ -406,8 +433,10 @@ def _concurrent() -> bool:
                                   text=True) for _ in range(2)]
         outs = [p.communicate() for p in procs]
         codes = [p.returncode for p in procs]
-        return (sorted(codes) == [OK, REFUSED] and len(_atts(tmp)) == 2
-                and len(list(_res(tmp).rglob(CPRCPT.RECEIPT_NAME))) == 1)
+        # exactly one owner: one process runs, every other is REFUSED
+        owners = [c for c in codes if c != REFUSED]
+        return (len(owners) == 1 and codes.count(REFUSED) == len(codes) - 1
+                and len(_atts(tmp)) == 2)
 
 
 case("AUTH concurrent launches yield exactly one owner and one receipt", _concurrent)
@@ -472,18 +501,48 @@ case("MANIFEST excludes itself, sorts bytewise, and hashes its own bytes",
 # ---------- receipt and gate --------------------------------------------------
 
 def _built(tmp):
-    """Run to a PASS and return (results dir, worktree).
+    """Two PASS attempts plus a minted receipt, for receipt/gate tests.
 
-    The synthetic probe lock is exported into THIS process too, because the gate
-    shells out to probe_gate.py for the arm-inputs check and would otherwise be
-    compared against the real repository lock.
+    The runner itself now REFUSES to mint under a sanitized environment, because
+    a synthetic worktree is not in the canonical public lock -- that refusal is
+    the new protection and is asserted separately by
+    `_runner_refuses_to_mint_off_canonical`. To exercise receipt and gate
+    semantics we therefore mint in-process through the Python-internal seam,
+    which the installed CLI cannot select.
     """
     _wt(tmp)
     e = _env(tmp)
-    _run(e, tmp)
-    os.environ["PROBE_LOCK"] = e["PROBE_LOCK"]
-    os.environ["PROBE_TEST_MODE"] = TEST_MODE
-    return _res(tmp), tmp / "base" / "production"
+    _run(e, tmp)                       # produces attempt-001/002, both PASS
+    res, wt = _res(tmp), tmp / "base" / "production"
+    CPRCPT._TEST_LOCK_OVERRIDE = e["PROBE_LOCK"]
+    CPRCPT._TEST_PIN_OVERRIDE = e["PROBE_PIN"]
+    CPGATE.R._TEST_LOCK_OVERRIDE = e["PROBE_LOCK"]
+    CPGATE.R._TEST_PIN_OVERRIDE = e["PROBE_PIN"]
+    rp = res / CPRCPT.RECEIPT_NAME
+    if not rp.exists() and (res / "attempt-002").is_dir():
+        CPRCPT.write_receipt([res / "attempt-001", res / "attempt-002"], wt, rp)
+        # the exact marker a successful live run writes
+        (res / CPRCPT.COMPLETE_MARKER).write_text(CPRCPT.COMPLETE_TEXT)
+    return res, wt
+
+
+def _runner_refuses_to_mint_off_canonical() -> bool:
+    """A live runner cannot mint against a lock its caller supplied."""
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td); _wt(tmp)
+        old = (CPRCPT._TEST_LOCK_OVERRIDE, CPRCPT._TEST_PIN_OVERRIDE)
+        CPRCPT._TEST_LOCK_OVERRIDE = CPRCPT._TEST_PIN_OVERRIDE = None
+        try:
+            r = _run(_env(tmp), tmp)
+        finally:
+            CPRCPT._TEST_LOCK_OVERRIDE, CPRCPT._TEST_PIN_OVERRIDE = old
+        return (len(_atts(tmp)) == 2 and not _receipt(tmp).exists()
+                and r.returncode == VOID)
+
+
+case("LOCK the runner refuses to mint against a caller-supplied lock "
+     "(sanitized environment, canonical lock only)",
+     _runner_refuses_to_mint_off_canonical)
 
 
 def _receipt_case(mutate) -> bool:
@@ -1005,6 +1064,235 @@ def _raises_systemexit(fn) -> bool:
         fn(); return False
     except SystemExit:
         return True
+
+
+# =============================================================================
+# Inventory, canonical worktree validation, non-redirectable lock, deep semantics
+# =============================================================================
+
+def _inv(mutate) -> bool:
+    """A results-root mutation must be rejected by BOTH receipt and gate."""
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td); res, wt = _built(tmp)
+        rp = res / CPRCPT.RECEIPT_NAME
+        if CPRCPT.verify_receipt(rp, wt):
+            return False
+        mutate(res)
+        return bool(CPRCPT.verify_receipt(rp, wt)) and bool(
+            _receipt_side(CPGATE.check("x1-baseline", wt, wt, res)))
+
+
+case("INV an extra attempt-003 directory after receipt creation is REJECTED",
+     lambda: _inv(lambda res: ((res / "attempt-003").mkdir(),
+                               (res / "attempt-003" / "x.txt").write_text("x\n"))))
+case("INV an extra attempt-prefixed regular FILE is REJECTED",
+     lambda: _inv(lambda res: (res / "attempt-003").write_text("not a dir\n")))
+case("INV an extra attempt-prefixed SYMLINK is REJECTED",
+     lambda: _inv(lambda res: (res / "attempt-003").symlink_to(res / "attempt-001")))
+case("INV a missing attempt-002 is REJECTED",
+     lambda: _inv(lambda res: shutil.rmtree(res / "attempt-002")))
+
+
+def _writer_refuses_third() -> bool:
+    """The writer refuses BEFORE minting if a third attempt already exists."""
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td); res, wt = _built(tmp)
+        (res / CPRCPT.RECEIPT_NAME).unlink()
+        (res / "attempt-003").mkdir()
+        try:
+            CPRCPT.write_receipt([res / "attempt-001", res / "attempt-002"], wt,
+                                 res / CPRCPT.RECEIPT_NAME)
+            return False
+        except SystemExit as e:
+            return "INVENTORY" in str(e) and not (res / CPRCPT.RECEIPT_NAME).exists()
+
+
+case("INV the writer refuses to mint when a third attempt already exists",
+     _writer_refuses_third)
+
+
+# ---------- canonical production worktree validation -------------------------
+
+def _preflight(mutate) -> bool:
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td); res, wt = _built(tmp)
+        if CPRCPT.verify_receipt(res / CPRCPT.RECEIPT_NAME, wt):
+            return False
+        mutate(wt)
+        rejected = bool(CPRCPT.verify_receipt(res / CPRCPT.RECEIPT_NAME, wt))
+        gated = any(r.startswith("PREFLIGHT_") or "INPUTS" in r
+                    for r in CPGATE.check("x1-baseline", wt, wt, res))
+        return rejected and gated
+
+
+case("PREFLIGHT a dirty/untracked production checkout is REJECTED",
+     lambda: _preflight(lambda wt: (wt / "dirt.txt").write_text("d\n")))
+case("PREFLIGHT a wrong production HEAD is REJECTED",
+     lambda: _preflight(lambda wt: subprocess.run(
+         ["git", "-C", str(wt), "-c", "user.email=t@t", "-c", "user.name=t",
+          "commit", "-q", "--allow-empty", "-m", "moved"], check=True)))
+case("PREFLIGHT modified production settings are REJECTED",
+     lambda: _preflight(lambda wt: (wt / ".claude" / "settings.json").write_text("{}\n")))
+case("PREFLIGHT missing production settings are REJECTED",
+     lambda: _preflight(lambda wt: (wt / ".claude" / "settings.json").unlink()))
+
+
+# ---------- the canonical lock is not redirectable ---------------------------
+
+def _forged_env_lock_ignored() -> bool:
+    """A forged PROBE_LOCK in the environment must not reach probe_gate."""
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td)
+        forged = tmp / "forged.json"
+        forged.write_text(json.dumps({"bases": {}, "profiles": {}}))
+        keep = os.environ.get("PROBE_LOCK")
+        os.environ["PROBE_LOCK"] = str(forged)
+        os.environ["PROBE_TEST_MODE"] = TEST_MODE
+        try:
+            env = CPRCPT.sanitized_env()
+        finally:
+            if keep is None: os.environ.pop("PROBE_LOCK", None)
+            else: os.environ["PROBE_LOCK"] = keep
+        return ("PROBE_TEST_MODE" not in env
+                and env.get("PROBE_LOCK") in (None, CPRCPT._TEST_LOCK_OVERRIDE))
+
+
+case("LOCK a forged PROBE_LOCK is stripped from canonical validation",
+     _forged_env_lock_ignored)
+case("LOCK PROBE_TEST_MODE never survives into canonical validation",
+     lambda: not any(k.startswith(("PROBE_", "CPF2_")) or k == "CLAUDE_AUDIT_ARCHIVE"
+                     for k in CPRCPT.sanitized_env()
+                     if k != "PROBE_LOCK" or CPRCPT._TEST_LOCK_OVERRIDE is None))
+case("LOCK the seam is module-internal, not a CLI flag or env var",
+     lambda: "_TEST_LOCK_OVERRIDE" in (REPO / "eval" / "corrected_preflight_v2_receipt.py").read_text()
+             and "--lock-override" not in (REPO / "eval" / "corrected_preflight_v2_gate.py").read_text()
+             and "TEST_LOCK_OVERRIDE" not in (REPO / "eval" / "run_corrected_preflight_v2.sh").read_text())
+
+
+# ---------- deep semantic attempt validation ---------------------------------
+
+def _deep(name, edit) -> bool:
+    """Tamper, regenerate the manifest and receipt hashes, require rejection."""
+    def m(rp, res, wt):
+        edit(res / name)
+        CPRCPT.write_manifest(res / name)
+        d = json.loads(rp.read_text())
+        for e in d["attempts"]:
+            if e["attempt"] == name:
+                for key, rel in (("attempt_manifest_sha256", CPRCPT.MANIFEST_NAME),
+                                 ("instructions_loaded_sha256", "instructions-loaded.jsonl"),
+                                 ("verifier_evidence_sha256", "verifier-output.txt")):
+                    e[key] = hashlib.sha256((res / name / rel).read_bytes()).hexdigest()
+        rp.write_bytes(CPRCPT.canonical_dump(d))
+    return _tamper(m)
+
+
+case("DEEP tampered immutable-inputs.json + regenerated manifest is REJECTED",
+     lambda: _deep("attempt-001", lambda a: (a / "immutable-inputs.json")
+                   .write_text('{"void":true,"reasons":["x"],"observed":{}}')))
+case("DEEP tampered immutable-inputs-after.json is REJECTED",
+     lambda: _deep("attempt-002", lambda a: (a / "immutable-inputs-after.json")
+                   .write_text('{"void":true,"reasons":["x"],"observed":{}}')))
+case("DEEP a nonempty git-status.before is REJECTED",
+     lambda: _deep("attempt-001", lambda a: (a / "git-status.before").write_text("?? x\n")))
+case("DEEP a nonempty git-status.after is REJECTED",
+     lambda: _deep("attempt-002", lambda a: (a / "git-status.after").write_text("?? x\n")))
+case("DEEP tampered execution identity is REJECTED",
+     lambda: _deep("attempt-001", lambda a: (a / "execution-identity.txt")
+                   .write_text("claude_version_before=0.0.0\nclaude_version_after=0.0.0\n"
+                               "claude_sha256_before=" + "f"*64 + "\n"
+                               "claude_sha256_after=" + "f"*64 + "\n")))
+case("DEEP VERDICT.txt without the exact trailing newline is REJECTED",
+     lambda: _deep("attempt-002", lambda a: (a / "VERDICT.txt").write_text("PASS")))
+
+
+def _contract_facts_contradict() -> bool:
+    def edit(a):
+        d = json.loads((a / "execution-contract.json").read_text())
+        d["facts"]["reads"] = ["scripts/R/03_analyze.R", "CLAUDE.md"]
+        (a / "execution-contract.json").write_text(json.dumps(d))
+    return _deep("attempt-001", edit)
+
+
+case("DEEP stored contract FACTS contradicting re-derivation is REJECTED",
+     _contract_facts_contradict)
+
+
+# ---------- claim, marker, schema --------------------------------------------
+
+case("MARKER a missing claim directory REJECTS at gate use",
+     lambda: _inv(lambda res: shutil.rmtree(res / CPRCPT.CLAIM_NAME)))
+case("MARKER a missing PREFLIGHT-COMPLETE REJECTS",
+     lambda: _inv(lambda res: (res / CPRCPT.COMPLETE_MARKER).unlink()))
+case("MARKER an altered PREFLIGHT-COMPLETE REJECTS",
+     lambda: _inv(lambda res: (res / CPRCPT.COMPLETE_MARKER).write_text("nope\n")))
+
+case("SCHEMA an altered receipt note is REJECTED",
+     lambda: _tamper(lambda rp, res, wt: (lambda d: (
+         d.__setitem__("note", "harmless looking text"),
+         rp.write_bytes(CPRCPT.canonical_dump(d))))(json.loads(rp.read_text()))))
+case("SCHEMA a non-hex 64-character hash is REJECTED",
+     lambda: _tamper(lambda rp, res, wt: (lambda d: (
+         d.__setitem__("prompt_sha256", "Z" * 64),
+         rp.write_bytes(CPRCPT.canonical_dump(d))))(json.loads(rp.read_text()))))
+case("SCHEMA an uppercase-hex hash is REJECTED",
+     lambda: _tamper(lambda rp, res, wt: (lambda d: (
+         d.__setitem__("prompt_sha256", d["prompt_sha256"].upper()),
+         rp.write_bytes(CPRCPT.canonical_dump(d))))(json.loads(rp.read_text()))))
+
+
+def _malformed_manifest_controlled() -> bool:
+    """A malformed manifest returns a controlled rejection, never a traceback."""
+    with tempfile.TemporaryDirectory() as td:
+        a = pathlib.Path(td) / "attempt-001"; a.mkdir()
+        (a / "x.txt").write_text("x\n")
+        CPRCPT.write_manifest(a)
+        for bad in ('{"entries": "not a list"}', '{"entries": [1, 2, 3]}',
+                    '{"entries": [{"path": 1, "bytes": "x", "sha256": null}]}', '[]'):
+            (a / CPRCPT.MANIFEST_NAME).write_text(bad)
+            try:
+                out = CPRCPT.verify_manifest(a)
+            except Exception:
+                return False
+            if not out or not any(x.startswith("MANIFEST_") for x in out):
+                return False
+        return True
+
+
+case("SCHEMA a malformed manifest returns a controlled rejection, not a traceback",
+     _malformed_manifest_controlled)
+
+
+# ---------- positive controls -------------------------------------------------
+
+def _both_arms_registered() -> bool:
+    """One receipt satisfies the receipt side for both arms, and each arm is
+    validated against its OWN registered commit -- never the receipt's."""
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td)
+        res, prod = _built(tmp)
+        arm = tmp / "base" / "arm"
+        shutil.copytree(prod, arm, symlinks=True)
+        subprocess.run(["git", "-C", str(arm), "-c", "user.email=t@t", "-c",
+                        "user.name=t", "commit", "-q", "--allow-empty", "-m", "arm"],
+                       check=True)
+        prod_head = subprocess.run(["git", "-C", str(prod), "rev-parse", "HEAD"],
+                                   capture_output=True, text=True).stdout.strip()
+        arm_head = subprocess.run(["git", "-C", str(arm), "rev-parse", "HEAD"],
+                                  capture_output=True, text=True).stdout.strip()
+        if prod_head == arm_head:
+            return False
+        for a in ("x1-baseline", "x1-treatment"):
+            rs = CPGATE.check(a, prod, arm, res)
+            if any(r.startswith(CPRCPT.RECEIPT_NAME) for r in rs):
+                return False                       # receipt side must be clean
+            if any("RECEIPT_STALE: worktree_commit" in r for r in rs):
+                return False                       # arm commit never compared
+        return True
+
+
+case("POSITIVE one receipt serves both arms; the arm commit is never compared "
+     "to the receipt's production commit", _both_arms_registered)
 
 
 def main() -> int:
