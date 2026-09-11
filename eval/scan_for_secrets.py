@@ -52,10 +52,34 @@ NON-UTF-8 BLOBS
     Reported separately, never skipped. Specific byte-pattern detection runs on
     the raw bytes, and printable ASCII runs are extracted and scanned as text.
     Contents are NEVER executed, imported, unmarshalled or deserialized.
+
+SYMLINKS — THE REGISTERED RULE
+    Symlinks are NEVER FOLLOWED. For each symlink discovered:
+
+      * its target STRING is scanned as text, because a path can itself carry a
+        credential;
+      * if the target resolves OUTSIDE the supplied scan root, the symlink is a
+        COVERAGE FAILURE and halts. Following it would silently scan — or
+        silently claim to have scanned — something outside the stated scope;
+      * if the target resolves INSIDE the scan root, the link is recorded as a
+        not-followed link. The target is scanned in its own right when the walk
+        reaches it as a regular file, so nothing is lost and nothing is
+        double-counted.
+
+    `rglob` + `is_file()` follows symlinks, which is how the previous generation
+    read through them without saying so.
+
+BATCH-CHECK VALIDATION
+    `git cat-file --batch-check` is not trusted. Its exit status is checked, and
+    every enumerated object must receive EXACTLY ONE parseable response. A
+    missing, duplicated, unexpected, malformed or unknown-type response is a
+    coverage failure, because each one silently shrinks the object set that gets
+    read while the run still reports success.
 """
 from __future__ import annotations
 
 import argparse
+import os
 import pathlib
 import re
 import subprocess
@@ -114,8 +138,14 @@ def _printable(raw: bytes) -> str:
     return "\n".join(m.group(0).decode("ascii") for m in PRINTABLE_RUN.finditer(raw))
 
 
-def analyze(name: str, raw: bytes) -> tuple[set[str], int, bool]:
-    """Return (halting labels, informational long-opaque count, is_utf8)."""
+def analyze(name: str, raw: bytes) -> tuple[set[str], int, bool, bool]:
+    """Return (halting labels, informational long-opaque count, is_utf8, generated).
+
+    `generated` is RETURNED, not discarded: the caller stores it so that every
+    emitted label is literally true. An earlier generation computed it and threw
+    it away, then labelled every informational object "generated", which was
+    unsupported by the stored data.
+    """
     halting: set[str] = set()
 
     # 1. Specific signatures on RAW BYTES — works for text and binary alike.
@@ -144,9 +174,10 @@ def analyze(name: str, raw: bytes) -> tuple[set[str], int, bool]:
             halting.add("contextual-secret")
         else:
             informational += 1
-    if informational and generated:
-        pass  # annotated by the caller; still informational
-    return halting, informational, is_utf8
+    return halting, informational, is_utf8, generated
+
+
+KNOWN_TYPES = {"blob", "tree", "commit", "tag"}
 
 
 class Report:
@@ -158,12 +189,20 @@ class Report:
         self.utf8 = 0
         self.non_utf8: list[tuple[str, int]] = []
         self.halting: dict[str, set[str]] = {}
-        self.informational: dict[str, int] = {}
+        # Split, so the emitted labels are literally true.
+        self.informational_generated: dict[str, int] = {}
+        self.informational_plain: dict[str, int] = {}
+        self.links_not_followed: list[tuple[str, str]] = []
+
+    @property
+    def informational(self) -> dict[str, int]:
+        """Union view, for callers that want the total without the split."""
+        return {**self.informational_generated, **self.informational_plain}
 
     def add(self, name: str, raw: bytes) -> None:
         self.read_ok += 1
         self.total_bytes += len(raw)
-        halting, info, is_utf8 = analyze(name, raw)
+        halting, info, is_utf8, generated = analyze(name, raw)
         if is_utf8:
             self.utf8 += 1
         else:
@@ -171,25 +210,61 @@ class Report:
         if halting:
             self.halting[name] = halting
         if info:
-            self.informational[name] = info
+            target = self.informational_generated if generated else self.informational_plain
+            target[name] = info
 
     @property
     def failed(self) -> bool:
         return bool(self.halting) or bool(self.read_failed)
 
 
-def scan_files(paths: list[pathlib.Path], rep: Report) -> None:
-    files: list[pathlib.Path] = []
+def scan_files(paths: list[pathlib.Path], rep: Report,
+               roots: list[pathlib.Path] | None = None) -> None:
+    """Walk `paths`. Symlinks are never followed; see the module docstring."""
+    scan_roots = [p.resolve() for p in (roots if roots is not None else paths)]
+
+    def within_roots(target: pathlib.Path) -> bool:
+        for r in scan_roots:
+            try:
+                target.relative_to(r if r.is_dir() else r.parent)
+                return True
+            except ValueError:
+                continue
+        return False
+
+    entries: list[pathlib.Path] = []
     for p in paths:
-        if p.is_file():
-            files.append(p)
+        if p.is_symlink():
+            entries.append(p)
+        elif p.is_file():
+            entries.append(p)
         elif p.is_dir():
-            files += sorted(q for q in p.rglob("*") if q.is_file())
+            entries += sorted(q for q in p.rglob("*") if q.is_symlink() or q.is_file())
         else:
             rep.discovered += 1
-            rep.read_failed.append((str(p), "not a file or directory"))
-    for f in files:
+            rep.read_failed.append((str(p), "not a file, directory or symlink"))
+
+    for f in entries:
         rep.discovered += 1
+        if f.is_symlink():
+            # Never follow. Scan the target STRING; a path can carry a credential.
+            try:
+                link = os.readlink(f)
+            except OSError as e:
+                rep.read_failed.append((str(f), f"unreadable symlink ({type(e).__name__})"))
+                continue
+            rep.add(f"{f} -> (link target string)", link.encode())
+            try:
+                resolved = (f.parent / link).resolve()
+            except OSError as e:
+                rep.read_failed.append((str(f), f"unresolvable symlink ({type(e).__name__})"))
+                continue
+            if within_roots(resolved):
+                rep.links_not_followed.append((str(f), "target inside scan root; scanned in its own right"))
+            else:
+                rep.read_failed.append(
+                    (str(f), "symlink target resolves OUTSIDE the scan root; not followed"))
+            continue
         try:
             raw = f.read_bytes()
         except OSError as e:
@@ -205,11 +280,19 @@ def scan_files(paths: list[pathlib.Path], rep: Report) -> None:
 
 
 def git_blobs(git_dir: str, revs: list[str]) -> list[tuple[str, str]]:
-    """Unique (oid, first path) for every blob reachable from revs. Deduped by oid."""
+    """Unique (oid, first path) for every blob reachable from revs, deduped by oid.
+
+    `git cat-file --batch-check` is validated rather than trusted: its exit
+    status is checked, and every enumerated object must receive EXACTLY ONE
+    parseable response of a known type. Anything else is a CoverageFailure,
+    because a failed, truncated, duplicated, malformed, missing or unexpected
+    record silently shrinks the set that gets read while the run still reports
+    success.
+    """
     r = subprocess.run(["git", "-C", git_dir, "rev-list", "--objects", *revs],
                        capture_output=True, text=True)
     if r.returncode != 0:
-        raise CoverageFailure(f"git rev-list failed in {git_dir}")
+        raise CoverageFailure(f"git rev-list failed in {git_dir} (exit {r.returncode})")
     seen: dict[str, str] = {}
     order: list[str] = []
     for line in r.stdout.splitlines():
@@ -218,15 +301,44 @@ def git_blobs(git_dir: str, revs: list[str]) -> list[tuple[str, str]]:
         if oid not in seen:
             seen[oid] = parts[1] if len(parts) > 1 else ""
             order.append(oid)
+
     check = subprocess.run(["git", "-C", git_dir, "cat-file", "--batch-check"],
                            input="".join(o + "\n" for o in order),
                            capture_output=True, text=True)
-    blobs: list[tuple[str, str]] = []
+    if check.returncode != 0:
+        raise CoverageFailure(
+            f"git cat-file --batch-check failed in {git_dir} (exit {check.returncode})")
+
+    responses: dict[str, str] = {}
+    expected = set(order)
     for line in check.stdout.splitlines():
+        if not line.strip():
+            continue
         f = line.split()
-        if len(f) >= 3 and f[1] == "blob":
-            blobs.append((f[0], seen.get(f[0], "")))
-    return blobs
+        oid = f[0]
+        if oid in responses:
+            raise CoverageFailure(f"batch-check returned a DUPLICATE response for {oid}")
+        if oid not in expected:
+            raise CoverageFailure(f"batch-check returned an UNEXPECTED object {oid}")
+        if len(f) >= 2 and f[1] == "missing":
+            raise CoverageFailure(f"batch-check reports {oid} MISSING")
+        if len(f) < 3:
+            raise CoverageFailure(f"batch-check response for {oid} is MALFORMED")
+        if f[1] not in KNOWN_TYPES:
+            raise CoverageFailure(f"batch-check reports UNKNOWN type {f[1]!r} for {oid}")
+        try:
+            int(f[2])
+        except ValueError:
+            raise CoverageFailure(f"batch-check size for {oid} is not an integer") from None
+        responses[oid] = f[1]
+
+    absent = expected - set(responses)
+    if absent:
+        raise CoverageFailure(
+            f"batch-check returned {len(responses)} response(s) for {len(expected)} enumerated "
+            f"object(s); {len(absent)} received NONE (output truncated or incomplete)")
+
+    return [(oid, seen.get(oid, "")) for oid in order if responses[oid] == "blob"]
 
 
 def scan_git(git_dir: str, revs: list[str], rep: Report,
@@ -253,13 +365,21 @@ def emit(rep: Report) -> int:
     print(f"    non-UTF-8                 : {len(rep.non_utf8)}")
     print(f"    unreadable / failed       : {len(rep.read_failed)}")
     print(f"    high-confidence findings  : {len(rep.halting)}")
-    print(f"    informational (generated) : {len(rep.informational)}")
+    print(f"    informational, generated  : {len(rep.informational_generated)}")
+    print(f"    informational, other      : {len(rep.informational_plain)}")
+    print(f"    symlinks not followed     : {len(rep.links_not_followed)}")
     for name, size in rep.non_utf8:
         print(f"    non-UTF-8: {name}  ({size:,} bytes; raw-byte + printable-string checks applied)")
-    if rep.informational:
-        total = sum(rep.informational.values())
-        print(f"    informational long-opaque runs: {total} across "
-              f"{len(rep.informational)} object(s); no credential context")
+    if rep.informational_generated:
+        print(f"    informational long-opaque runs in GENERATED objects: "
+              f"{sum(rep.informational_generated.values())} across "
+              f"{len(rep.informational_generated)} object(s); no credential context")
+    if rep.informational_plain:
+        print(f"    informational long-opaque runs in NON-GENERATED objects: "
+              f"{sum(rep.informational_plain.values())} across "
+              f"{len(rep.informational_plain)} object(s); no credential context")
+    for name, why in rep.links_not_followed:
+        print(f"    symlink not followed: {name}   ({why})")
     if rep.read_failed:
         print("scan-for-secrets: HALT -- COVERAGE FAILURE, these were not scanned:")
         for name, why in rep.read_failed:

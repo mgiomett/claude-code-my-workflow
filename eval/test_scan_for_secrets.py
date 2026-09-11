@@ -167,8 +167,8 @@ case("4  duplicate blobs are scanned once, with a path retained", t_dedup)
 # --------------------------------------------------------------------------
 def t_generated_html_ok():
     body = "<html><body><script>var d=\"" + FAKE_LONG + "\";</script>" + "x" * 2000 + "</body></html>"
-    halting, info, _ = S.analyze("guide/workflow-guide.html", body.encode())
-    return not halting and info >= 1
+    halting, info, _, gen = S.analyze("guide/workflow-guide.html", body.encode())
+    return not halting and info >= 1 and gen is True
 
 
 case("5  generated HTML with harmless opaque assets does NOT halt (informational)",
@@ -181,7 +181,7 @@ case("5  generated HTML with harmless opaque assets does NOT halt (informational
 def t_generated_html_token():
     body = ("<html><body><script>var d=\"" + FAKE_LONG + "\";</script>"
             + "x" * 2000 + "<!-- " + FAKE_ANT + " --></body></html>")
-    halting, _, _ = S.analyze("guide/workflow-guide.html", body.encode())
+    halting, _, _, _ = S.analyze("guide/workflow-guide.html", body.encode())
     return "sk-ant" in halting
 
 
@@ -194,10 +194,10 @@ case("6  a known token signature in the same HTML DOES halt", t_generated_html_t
 def t_contextual():
     body = ("<html><script>var apiKey = \"" + FAKE_LONG + "\";</script>"
             + "y" * 2000 + "</html>")
-    halting, _, _ = S.analyze("app.html", body.encode())
+    halting, _, _, _ = S.analyze("app.html", body.encode())
     ok_html = "contextual-secret" in halting
     # and in a plain config too, where nothing is "generated"
-    h2, _, _ = S.analyze("settings.conf", ("client_secret: " + FAKE_LONG + "\n").encode())
+    h2, _, _, _ = S.analyze("settings.conf", ("client_secret: " + FAKE_LONG + "\n").encode())
     return ok_html and "contextual-secret" in h2
 
 
@@ -209,11 +209,11 @@ case("7  a contextual secret assignment in HTML/JS and in config DOES halt", t_c
 # --------------------------------------------------------------------------
 def t_non_utf8():
     raw = b"\x00\x01\xff\xfe" + FAKE_ANT.encode() + b"\xff\x00"
-    halting, _, is_utf8 = S.analyze("thing.pyc", raw)
+    halting, _, is_utf8, _ = S.analyze("thing.pyc", raw)
     reported = is_utf8 is False
     # printable-string path alone must also work for a contextual hit
     raw2 = b"\xff\xfe\x00" + ("token=" + FAKE_LONG).encode() + b"\x00\xff"
-    h2, _, u2 = S.analyze("other.pyc", raw2)
+    h2, _, u2, _ = S.analyze("other.pyc", raw2)
     return reported and "sk-ant" in halting and u2 is False and "contextual-secret" in h2
 
 
@@ -275,6 +275,203 @@ def t_no_lossy_read_in_code():
 
 case("EXTRA the lossy read is absent from executable code (docstring may name it)",
      t_no_lossy_read_in_code)
+
+
+# ==========================================================================
+# batch-check validation. Every one of these silently shrank coverage before.
+# ==========================================================================
+def _repo_with(n: int, d: str):
+    r = make_repo(pathlib.Path(d))
+    for i in range(n):
+        (r / f"f{i}.txt").write_text(f"content {i}\n")
+    commit(r, "c")
+    return r
+
+
+def _with_patched_batch_check(mutate):
+    """Patch ONLY the --batch-check invocation; everything else runs for real."""
+    real = subprocess.run
+
+    def fake(cmd, *a, **k):
+        out = real(cmd, *a, **k)
+        if isinstance(cmd, list) and "--batch-check" in cmd:
+            mutate(out)
+        return out
+    return real, fake
+
+
+def _expect_coverage_failure(mutate) -> bool:
+    with tempfile.TemporaryDirectory() as d:
+        r = _repo_with(5, d)
+        real, fake = _with_patched_batch_check(mutate)
+        subprocess.run_backup = real
+        import builtins  # noqa: F401
+        subprocess.run = fake
+        try:
+            S.git_blobs(str(r), ["HEAD"])
+            return False                      # no failure raised -> defect present
+        except S.CoverageFailure:
+            return True
+        finally:
+            subprocess.run = real
+
+
+def _mut_nonzero(out):
+    out.returncode = 128
+    out.stdout = ""
+
+
+def _mut_truncate(out):
+    out.stdout = "\n".join(out.stdout.splitlines()[:2]) + "\n"
+
+
+def _mut_duplicate(out):
+    lines = out.stdout.splitlines()
+    out.stdout = "\n".join(lines + [lines[0]]) + "\n"
+
+
+def _mut_unexpected(out):
+    out.stdout = out.stdout + "0" * 40 + " blob 12\n"
+
+
+def _mut_malformed(out):
+    lines = out.stdout.splitlines()
+    lines[0] = lines[0].split()[0]            # oid only, no type or size
+    out.stdout = "\n".join(lines) + "\n"
+
+
+def _mut_unknown_type(out):
+    lines = out.stdout.splitlines()
+    f = lines[0].split()
+    lines[0] = f"{f[0]} widget {f[2]}"
+    out.stdout = "\n".join(lines) + "\n"
+
+
+def _mut_missing(out):
+    lines = out.stdout.splitlines()
+    lines[0] = f"{lines[0].split()[0]} missing"
+    out.stdout = "\n".join(lines) + "\n"
+
+
+case("11 batch-check NONZERO EXIT is a coverage failure",
+     lambda: _expect_coverage_failure(_mut_nonzero))
+case("12 batch-check TRUNCATED output is a coverage failure",
+     lambda: _expect_coverage_failure(_mut_truncate))
+case("13 batch-check DUPLICATE response is a coverage failure",
+     lambda: _expect_coverage_failure(_mut_duplicate))
+case("14 batch-check UNEXPECTED object is a coverage failure",
+     lambda: _expect_coverage_failure(_mut_unexpected))
+case("15 batch-check MALFORMED response is a coverage failure",
+     lambda: _expect_coverage_failure(_mut_malformed))
+case("16 batch-check UNKNOWN object type is a coverage failure",
+     lambda: _expect_coverage_failure(_mut_unknown_type))
+case("17 batch-check MISSING object is a coverage failure",
+     lambda: _expect_coverage_failure(_mut_missing))
+
+
+def t_exact_positive():
+    """Unmutated output: every enumerated object answered exactly once, and the
+    blob count equals an independent ls-tree count."""
+    with tempfile.TemporaryDirectory() as d:
+        r = _repo_with(5, d)
+        blobs = S.git_blobs(str(r), ["HEAD"])
+        oids = [o for o, _ in blobs]
+        indep = {l.split()[2] for l in git(r, "ls-tree", "-r", "HEAD").stdout.splitlines()
+                 if len(l.split()) >= 4 and l.split()[1] == "blob"}
+        return len(oids) == len(set(oids)) == len(indep) == 5 and set(oids) == indep
+
+
+case("18 exact positive: one response per object, count matches ls-tree", t_exact_positive)
+
+
+# ==========================================================================
+# Informational classification must be stored, not inferred by the label
+# ==========================================================================
+def t_plain_text_informational():
+    rep = S.Report()
+    rep.add("notes.txt", f"value: {FAKE_LONG}\n".encode())
+    return (rep.informational_plain == {"notes.txt": 1}
+            and rep.informational_generated == {}
+            and not rep.failed)
+
+
+case("19 a plain NON-generated file with an opaque value is informational-other",
+     t_plain_text_informational)
+
+
+def t_generated_informational():
+    body = "<html><script>var d=\"" + FAKE_LONG + "\";</script>" + "x" * 2000 + "</html>"
+    rep = S.Report()
+    rep.add("page.html", body.encode())
+    return (rep.informational_generated == {"page.html": 1}
+            and rep.informational_plain == {}
+            and not rep.failed)
+
+
+case("20 generated HTML with the same value is informational-generated",
+     t_generated_informational)
+
+
+def t_labels_are_true():
+    """Every emitted category label must be supported by the stored data."""
+    body = "<html><script>var d=\"" + FAKE_LONG + "\";</script>" + "x" * 2000 + "</html>"
+    rep = S.Report()
+    rep.add("notes.txt", f"value: {FAKE_LONG}\n".encode())
+    rep.add("page.html", body.encode())
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        S.emit(rep)
+    out = buf.getvalue()
+    return ("informational, generated  : 1" in out
+            and "informational, other      : 1" in out
+            and "GENERATED objects" in out
+            and "NON-GENERATED objects" in out
+            and "informational (generated) :" not in out)
+
+
+case("21 emitted category labels are literally true (generated vs other split)",
+     t_labels_are_true)
+
+
+# ==========================================================================
+# Symlinks — the registered rule: never followed
+# ==========================================================================
+def t_symlink_inside_root():
+    with tempfile.TemporaryDirectory() as d:
+        root = pathlib.Path(d) / "root"
+        root.mkdir()
+        (root / "real.txt").write_text("harmless\n")
+        (root / "link.txt").symlink_to(root / "real.txt")
+        rep = S.Report()
+        S.scan_files([root], rep)
+        # two entries discovered (real file + link); the link is recorded as
+        # not-followed, and its TARGET STRING was scanned as its own unit, so
+        # read_ok counts both without following the link.
+        return (len(rep.links_not_followed) == 1
+                and not rep.read_failed
+                and rep.discovered == 2
+                and rep.read_ok == 2)
+
+
+def t_symlink_escapes_root():
+    with tempfile.TemporaryDirectory() as d:
+        root = pathlib.Path(d) / "root"
+        root.mkdir()
+        outside = pathlib.Path(d) / "outside.txt"
+        outside.write_text(f"authorization = {FAKE_ANT}\n")
+        (root / "escape.txt").symlink_to(outside)
+        rep = S.Report()
+        S.scan_files([root], rep)
+        # not followed, and flagged as a coverage failure rather than read through
+        escaped = any("OUTSIDE the scan root" in why for _, why in rep.read_failed)
+        leaked = any("sk-ant" in v for v in rep.halting.values())
+        return escaped and rep.failed and not leaked
+
+
+case("22 a symlink whose target is INSIDE the root is recorded, not followed",
+     t_symlink_inside_root)
+case("23 a symlink ESCAPING the root is a coverage failure, never followed",
+     t_symlink_escapes_root)
 
 print()
 print(f"  {PASS}/{PASS + FAIL} cases behaved as specified")
