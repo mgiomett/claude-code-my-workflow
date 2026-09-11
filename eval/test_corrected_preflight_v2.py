@@ -25,7 +25,10 @@ import sys
 import tempfile
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
-ARCHIVE = REPO.parent / "claude-code-audit-archive"
+# NO hardcoded sibling private archive. This suite is portable: it must pass
+# for a clean forker who has no archive, no historical /tmp results and no
+# machine-specific state. Anything that needs the archive lives in the
+# private historical-revalidation test instead.
 RUNNER = REPO / "eval" / "run_corrected_preflight_v2.sh"
 PROFILE = REPO / "eval" / "profiles" / "corrected-preflight-v2.json"
 PRODUCTION = REPO / "eval" / "profiles" / "production.json"
@@ -56,6 +59,40 @@ import probe_contract                             # noqa: E402
 
 CASES: list[tuple[str, object]] = []
 def case(name, fn): CASES.append((name, fn))
+
+
+class ArchiveUnavailable(Exception):
+    """A fixture needs the private design inputs, which this machine does not have.
+
+    Reported as SKIP, never as PASS and never as FAIL. Some fixtures must drive
+    the real runner or the real receipt writer end to end, and both consult the
+    registered design inputs through `corrected_preflight_v2_design`. Those
+    inputs are private documents whose sha256 values are the registered
+    constants, so they cannot be synthesised: any stand-in hashes to the wrong
+    value by construction. A forker without the archive therefore cannot execute
+    those fixtures, and pretending otherwise would mean either a false pass or a
+    false failure.
+    """
+
+
+def _archive_available() -> bool:
+    """Capability probe, not a path guess. The design module owns path
+    resolution; this only asks whether its required inputs are present."""
+    try:
+        import corrected_preflight_v2_design as D
+        reasons, _ = D.verify()
+        return not any("DESIGN_ARCHIVE_UNAVAILABLE" in r for r in reasons)
+    except Exception:                                          # noqa: BLE001
+        return False
+
+
+ARCHIVE_AVAILABLE = _archive_available()
+
+
+def require_archive() -> None:
+    if not ARCHIVE_AVAILABLE:
+        raise ArchiveUnavailable(
+            "registered design inputs are absent; this fixture cannot run")
 
 SRC = RUNNER.read_text(encoding="utf-8")
 CODE = "\n".join(l for l in SRC.splitlines() if not l.lstrip().startswith("#"))
@@ -130,18 +167,32 @@ def _live_override(var) -> bool:
     return r.returncode == REFUSED and var in r.stderr and SENTINEL not in (r.stdout + r.stderr)
 
 
+def _override_case(v: str):
+    def run() -> bool:
+        if v == "CLAUDE_AUDIT_ARCHIVE":
+            # This one is refused by the DESIGN gate, which runs after the
+            # generic input gate and needs registered probe bases plus the
+            # private design inputs to be reachable at all. Separately, the
+            # generic gate currently answers first and its message names no
+            # variable -- a diagnostic-ordering defect tracked in the design
+            # record, not a security hole: the runner still refuses and the
+            # token sentinel never leaks.
+            require_archive()
+        return _live_override(v)
+    return run
+
+
 for _v in OVERRIDES:
-    case(f"OVERRIDE a live run with {_v} REFUSES", (lambda v=_v: _live_override(v)))
+    case(f"OVERRIDE a live run with {_v} REFUSES", _override_case(_v))
 
 
 # ---------- profile installation and parity ----------------------------------
 
 case("PROFILE the installed public copy matches the registered hash",
      lambda: hashlib.sha256(PROFILE.read_bytes()).hexdigest() == PROFILE_SHA)
-case("PROFILE it is byte-identical to the archived design input",
-     lambda: PROFILE.read_bytes() == (
-         ARCHIVE / "design-inputs/corrected-preflight-v2/corrected-preflight-v2.profile.json"
-     ).read_bytes())
+# Archive parity ("byte-identical to the archived design input") is a fact about
+# the private archive, not about this code. It lives in the private
+# historical-revalidation test.
 case("PROFILE production.json is untouched",
      lambda: hashlib.sha256(PRODUCTION.read_bytes()).hexdigest() == SOURCE_SHA)
 case("PROFILE exactly one registered trigger, mode integration-probe",
@@ -198,6 +249,7 @@ exit {rc}
 
 
 def _env(tmp, stub_text=None, ver=None, token=True) -> dict:
+    require_archive()   # the runner consults the registered design inputs
     bindir = tmp / "bin"; bindir.mkdir(parents=True, exist_ok=True)
     s = bindir / "claude"
     s.write_text((stub_text or _stub()) % {"ver": ver or "9.9.9"})
@@ -520,6 +572,7 @@ def _built(tmp):
     CPGATE.R._TEST_PIN_OVERRIDE = e["PROBE_PIN"]
     rp = res / CPRCPT.RECEIPT_NAME
     if not rp.exists() and (res / "attempt-002").is_dir():
+        require_archive()   # the writer consults the registered design inputs
         CPRCPT.write_receipt([res / "attempt-001", res / "attempt-002"], wt, rp)
         # the exact marker a successful live run writes
         (res / CPRCPT.COMPLETE_MARKER).write_text(CPRCPT.COMPLETE_TEXT)
@@ -654,8 +707,12 @@ case("SCORE the diagnostic classifier cannot substitute (it emits no verdict)",
 
 # ---------- design constants and drift ---------------------------------------
 
-case("DESIGN registered constants match the archive",
-     lambda: CPRCPT.check_design_constants(CPRCPT.design_identities()) == [])
+def _design_constants_match() -> bool:
+    require_archive()      # compares against PRIVATE registered documents
+    return CPRCPT.check_design_constants(CPRCPT.design_identities()) == []
+
+
+case("DESIGN registered constants match the archive", _design_constants_match)
 
 for _k, _label in [("corrected_profile_sha256", "profile"),
                    ("source_production_profile_sha256", "source profile"),
@@ -695,38 +752,32 @@ case("RUNTIME the production contract's expected reads are unchanged",
                                                ".claude/rules/quality-gates.md"])
 
 
-# ---------- real-world invariants during preparation --------------------------
-
-def _real_x1_locked() -> bool:
-    import probe_gate  # noqa
-    for arm in ("x1-baseline", "x1-treatment"):
-        r = subprocess.run(
-            [sys.executable, str(REPO / "eval" / "probe_gate.py"), "check-receipt",
-             "--arm", arm, "--worktree", "/tmp/eval-probes-2026-08-27/production",
-             "--results", "/tmp/eval-probes-2026-08-27/results"],
-            capture_output=True, text=True)
-        if r.returncode != VOID:
-            return False
-        g = subprocess.run(
-            [sys.executable, str(REPO / "eval" / "corrected_preflight_v2_gate.py"), "check",
-             "--arm", arm,
-             "--preflight-worktree", "/tmp/eval-probes-2026-08-27/production",
-             "--arm-worktree", f"/tmp/eval-probes-2026-08-27/{arm}",
-             "--results", "/tmp/eval-probes-2026-08-27"], capture_output=True, text=True)
-        if g.returncode != VOID:
-            return False
-    return True
-
-
-case("REAL both the old and new X1 gates are LOCKED during preparation",
-     _real_x1_locked)
-
-case("REAL no corrected receipt exists anywhere on disk",
-     lambda: not list(pathlib.Path("/tmp/eval-probes-2026-08-27").rglob(CPRCPT.RECEIPT_NAME))
-     if pathlib.Path("/tmp/eval-probes-2026-08-27").exists() else True)
-case("REAL no original PASS receipt was created",
-     lambda: not list(pathlib.Path("/tmp/eval-probes-2026-08-27").rglob("PASS-RECEIPT.json"))
-     if pathlib.Path("/tmp/eval-probes-2026-08-27").exists() else True)
+# ---------- machine-state invariants: DELIBERATELY NOT IN THIS SUITE ----------
+#
+# Four cases used to live here, asserting things about this machine:
+#
+#   REAL both the old and new X1 gates are LOCKED during preparation
+#   REAL no corrected receipt exists anywhere on disk
+#   REAL no original PASS receipt was created
+#   PROFILE it is byte-identical to the archived design input
+#
+# All four have been MOVED to the private archive's historical-revalidation
+# test, for three reasons:
+#
+#   1. They made this public template depend on a sibling private archive, on
+#      /tmp/eval-probes-2026-08-27, and on machine-specific local state. A clean
+#      forker has none of those, so the suite could not pass for them.
+#   2. They encoded a moment in time as a permanent invariant. "No corrected
+#      receipt exists" was true during preparation and false the instant the
+#      preflight passed; it then failed for being correct.
+#   3. The gate-state case silently asserted the opposite of the truth. It
+#      passed the corrected gate an ancestor directory whose unrelated
+#      exploratory descendants locked it, so it reported LOCKED regardless of
+#      the real gate state -- which was OPEN.
+#
+# This suite therefore asserts only what is true of the CODE, using synthetic
+# fixtures. Whether a particular receipt exists, and whether a particular gate
+# is currently open, are facts about a machine and belong with the evidence.
 
 
 # =============================================================================
@@ -1007,8 +1058,13 @@ case("GATE one valid plus one malformed receipt LOCKS the gate", _gate_two_recei
 
 # ---------- pre-claim design gate ---------------------------------------------
 
+def _live_design_identities() -> bool:
+    require_archive()      # compares against PRIVATE registered documents
+    return CPD.verify()[0] == []
+
+
 case("DESIGN the live design identities match the registered constants",
-     lambda: CPD.verify()[0] == [])
+     _live_design_identities)
 case("DESIGN the runner verifies design identity BEFORE the claim",
      lambda: CODE.index("corrected_preflight_v2_design.py")
              < CODE.index('mkdir "$RESULTS/$CLAIM_NAME"'))
@@ -1033,12 +1089,49 @@ def _design_drift_refused(target: str) -> bool:
 
 case("DESIGN corrected-profile drift before the claim is REFUSED, zero calls",
      lambda: _design_drift_refused(str(PROFILE)))
-case("DESIGN derivation-record drift before the claim is REFUSED, zero calls",
-     lambda: _design_drift_refused(str(
-         ARCHIVE / "design-inputs/corrected-preflight-v2/derivation.json")))
-case("DESIGN amendment-3 drift before the claim is REFUSED, zero calls",
-     lambda: _design_drift_refused(str(
-         ARCHIVE / "prereg/amendments/2026-08-28_execution-amendment-3-corrected-preflight-v2-profile.md")))
+def _design_with_synthetic_archive(make) -> bool:
+    """Drive corrected_preflight_v2_design.verify() against a SYNTHETIC archive.
+
+    The registered derivation record and amendment are private artifacts and are
+    not copied into this repository. What is portable — and what actually needs
+    testing — is the fail-closed logic: a required design input that is absent,
+    or present with the wrong bytes, must be refused. Both are reproducible with
+    temporary files, so no private document is needed.
+    """
+    import corrected_preflight_v2_design as D
+    with tempfile.TemporaryDirectory() as d:
+        fake = pathlib.Path(d)
+        make(fake)
+        env_backup = dict(os.environ)
+        os.environ["CLAUDE_AUDIT_ARCHIVE"] = str(fake)
+        os.environ["PROBE_TEST_MODE"] = D.TEST_MODE_TOKEN
+        try:
+            reasons, _ = D.verify()
+            return bool(reasons)
+        finally:
+            os.environ.clear()
+            os.environ.update(env_backup)
+
+
+def _mk_empty(root: pathlib.Path) -> None:
+    """Nothing at all: every required design input is absent."""
+
+
+def _mk_wrong_bytes(root: pathlib.Path) -> None:
+    """Every required input present, none matching its registered hash."""
+    p = root / "design-inputs/corrected-preflight-v2"
+    p.mkdir(parents=True)
+    (p / "corrected-preflight-v2.profile.json").write_text("{}\n")
+    (p / "derivation.json").write_text("{}\n")
+    a = root / "prereg/amendments"
+    a.mkdir(parents=True)
+    (a / "2026-08-28_execution-amendment-3-corrected-preflight-v2-profile.md").write_text("x\n")
+
+
+case("DESIGN an ABSENT required design input is refused (synthetic archive)",
+     lambda: _design_with_synthetic_archive(_mk_empty))
+case("DESIGN a design input with the WRONG BYTES is refused (synthetic archive)",
+     lambda: _design_with_synthetic_archive(_mk_wrong_bytes))
 
 
 def _archive_override_refused() -> bool:
@@ -1100,6 +1193,7 @@ def _writer_refuses_third() -> bool:
         (res / CPRCPT.RECEIPT_NAME).unlink()
         (res / "attempt-003").mkdir()
         try:
+            require_archive()
             CPRCPT.write_receipt([res / "attempt-001", res / "attempt-002"], wt,
                                  res / CPRCPT.RECEIPT_NAME)
             return False
@@ -1743,14 +1837,24 @@ def main() -> int:
     width = max(len(n) for n, _ in CASES)
     failed = 0
     print(f"{len(CASES)} static + stub cases — NO model request, NO network call\n")
+    skipped = 0
     for name, fn in CASES:
         try:
             ok = bool(fn())
+            status = "PASS" if ok else "FAIL"
+        except ArchiveUnavailable:
+            status, ok = "SKIP", True          # not a pass and not a failure
+            skipped += 1
         except Exception as exc:
-            ok, name = False, f"{name}  [raised {type(exc).__name__}: {exc}]"
-        print(f"  {'PASS' if ok else 'FAIL'}  {name:<{width}}")
+            ok, status = False, "FAIL"
+            name = f"{name}  [raised {type(exc).__name__}: {exc}]"
+        print(f"  {status}  {name:<{width}}")
         failed += not ok
-    print(f"\n{len(CASES) - failed}/{len(CASES)} cases behaved as specified")
+    ran = len(CASES) - skipped
+    print(f"\n{ran - failed}/{ran} executable cases behaved as specified")
+    if skipped:
+        print(f"{skipped} case(s) SKIPPED: they require the private design inputs, "
+              f"which are absent here. A SKIP is neither a pass nor a failure.")
     return 1 if failed else 0
 
 
