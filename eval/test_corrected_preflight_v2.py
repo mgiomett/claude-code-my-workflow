@@ -14,7 +14,9 @@ stream and every written file.
 
 from __future__ import annotations
 
+import atexit
 import hashlib
+import importlib.util
 import json
 import os
 import pathlib
@@ -57,42 +59,160 @@ import corrected_preflight_v2_gate as CPGATE      # noqa: E402
 import corrected_preflight_v2_contract as CPC     # noqa: E402
 import probe_contract                             # noqa: E402
 
+import corrected_preflight_v2_design as CPD      # noqa: E402
+
 CASES: list[tuple[str, object]] = []
 def case(name, fn): CASES.append((name, fn))
 
 
-class ArchiveUnavailable(Exception):
-    """A fixture needs the private design inputs, which this machine does not have.
+# ---------- synthetic design inputs: test-only dependency injection -----------
+#
+# The runner and the receipt writer consult three design inputs that live in the
+# private archive. Two of them -- the derivation record and execution amendment
+# 3 -- are private documents, and the registered constants are their sha256
+# values, so no stand-in can match them. This suite therefore never depends on the
+# real archive, even where one is present: every run builds a SYNTHETIC archive
+# and injects the two synthetic hashes in place of the two registered ones, so
+# the generic runner, receipt, gate and validator logic is exercised identically
+# on every machine. (One case deliberately runs the UNINJECTED production gate
+# CLI, which resolves the archive as production does; it must refuse on design
+# drift whether the real archive is present or absent.) Whether the REAL archive
+# matches the registered constants is a fact about private evidence, and is
+# tested in the private archive.
+#
+# What is injected, and where:
+#   * the synthetic archive LOCATION reaches subprocesses through the existing
+#     CLAUDE_AUDIT_ARCHIVE redirect, which production honours only under the
+#     synthetic-suite token and refuses otherwise;
+#   * the two synthetic CONSTANTS reach this process by assigning module
+#     attributes, and reach subprocesses through a bootstrap that this suite
+#     writes into a temporary directory at run time. The bootstrap imports the
+#     unmodified production module, applies the same assignments, and calls its
+#     main(). Nothing is committed that a live invocation could select: no
+#     production file, environment variable or CLI flag gained a seam.
+#
+# Only the two private-document hashes are replaced. The corrected-profile,
+# source-profile and prompt constants stay the registered values, and the
+# synthetic design input is a byte copy of the PUBLIC corrected profile, as the
+# parity check requires.
+#
+# The production gate CLI is never given the bootstrap, so a receipt minted under
+# synthetic constants cannot open it; that is asserted below.
 
-    Reported as SKIP, never as PASS and never as FAIL. Some fixtures must drive
-    the real runner or the real receipt writer end to end, and both consult the
-    registered design inputs through `corrected_preflight_v2_design`. Those
-    inputs are private documents whose sha256 values are the registered
-    constants, so they cannot be synthesised: any stand-in hashes to the wrong
-    value by construction. A forker without the archive therefore cannot execute
-    those fixtures, and pretending otherwise would mean either a false pass or a
-    false failure.
-    """
+REGISTERED_DESIGN = dict(CPD.EXPECTED)           # snapshot BEFORE any injection
+REGISTERED_RECEIPT = {"derivation_record_sha256": CPRCPT.EXPECTED_DERIVATION_SHA,
+                      "amendment_3_sha256": CPRCPT.EXPECTED_AMENDMENT3_SHA}
+
+_FIXTURE = pathlib.Path(tempfile.mkdtemp(prefix="cpf2-synthetic-design-"))
+atexit.register(shutil.rmtree, _FIXTURE, True)
+SYN_ARCHIVE = _FIXTURE / "archive"
+
+# Layout comes from the production module, so the fixture cannot drift from it.
+_ROOT, _PATHS = CPD.archive_root(), CPD.paths()
+REL = {k: _PATHS[k].relative_to(_ROOT)
+       for k in ("design_input", "derivation_record", "amendment_3")}
 
 
-def _archive_available() -> bool:
-    """Capability probe, not a path guess. The design module owns path
-    resolution; this only asks whether its required inputs are present."""
-    try:
-        import corrected_preflight_v2_design as D
-        reasons, _ = D.verify()
-        return not any("DESIGN_ARCHIVE_UNAVAILABLE" in r for r in reasons)
-    except Exception:                                          # noqa: BLE001
-        return False
+def write_synthetic_archive(root: pathlib.Path) -> dict:
+    """Lay out a complete synthetic archive and return its two injected hashes."""
+    for rel in REL.values():
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+    (root / REL["design_input"]).write_bytes(PROFILE.read_bytes())   # public bytes
+    (root / REL["derivation_record"]).write_text(json.dumps(
+        {"synthetic": True, "purpose": "portable test fixture",
+         "note": "not the registered derivation record"}, indent=2) + "\n")
+    (root / REL["amendment_3"]).write_text(
+        "# SYNTHETIC execution amendment 3\n\n"
+        "Portable test fixture. Not the registered amendment.\n")
+    return {"derivation_record_sha256":
+                hashlib.sha256((root / REL["derivation_record"]).read_bytes()).hexdigest(),
+            "amendment_3_sha256":
+                hashlib.sha256((root / REL["amendment_3"]).read_bytes()).hexdigest()}
 
 
-ARCHIVE_AVAILABLE = _archive_available()
+SYN_EXPECTED = write_synthetic_archive(SYN_ARCHIVE)
+
+BOOTSTRAP = _FIXTURE / "inject_design.py"
+BOOTSTRAP.write_text(f'''\
+"""Test-only. Written by test_corrected_preflight_v2.py into a temp dir."""
+import json, os, pathlib, sys
+
+TARGETS = {{"corrected_preflight_v2_design", "corrected_preflight_v2_receipt"}}
 
 
-def require_archive() -> None:
-    if not ARCHIVE_AVAILABLE:
-        raise ArchiveUnavailable(
-            "registered design inputs are absent; this fixture cannot run")
+def apply(D, R, cfg):
+    """Replace ONLY the two private-document constants, and point the receipt
+    writer at the synthetic archive. Optional lock/pin use the receipt module's
+    existing Python-internal seams."""
+    D.EXPECTED.update(cfg["expected"])
+    R.EXPECTED_DERIVATION_SHA = cfg["expected"]["derivation_record_sha256"]
+    R.EXPECTED_AMENDMENT3_SHA = cfg["expected"]["amendment_3_sha256"]
+    a = pathlib.Path(cfg["archive"])
+    R.ARCHIVE = a
+    R.DESIGN_INPUT = a / cfg["rel"]["design_input"]
+    R.DERIVATION = a / cfg["rel"]["derivation_record"]
+    R.AMENDMENT3 = a / cfg["rel"]["amendment_3"]
+    if cfg.get("lock"):
+        R._TEST_LOCK_OVERRIDE = cfg["lock"]
+    if cfg.get("pin"):
+        R._TEST_PIN_OVERRIDE = cfg["pin"]
+
+
+def run(argv):
+    cfg = json.loads(pathlib.Path(argv[1]).read_text())
+    evald = pathlib.Path(cfg["eval"]).resolve()   # the checkout this shim serves
+    rest = argv[2:]
+    script = pathlib.Path(rest[0]) if rest and not rest[0].startswith("-") else None
+    if script is None or script.resolve().parent != evald or script.stem not in TARGETS:
+        os.execv(sys.executable, [sys.executable, *rest])   # everything else: untouched
+    sys.path.insert(0, str(evald))
+    import corrected_preflight_v2_design as D
+    import corrected_preflight_v2_receipt as R
+    apply(D, R, cfg)
+    sys.argv = [str(script), *rest[1:]]
+    sys.exit((D if script.stem == "corrected_preflight_v2_design" else R).main())
+
+
+if __name__ == "__main__":
+    run(sys.argv)
+''')
+
+
+def _cfg(path: pathlib.Path, lock=None, pin=None,
+         eval_dir: pathlib.Path = REPO / "eval") -> pathlib.Path:
+    path.write_text(json.dumps({
+        "eval": str(eval_dir),
+        "expected": SYN_EXPECTED, "archive": str(SYN_ARCHIVE),
+        "rel": {k: str(v) for k, v in REL.items()},
+        "lock": str(lock) if lock else None, "pin": str(pin) if pin else None}))
+    return path
+
+
+# Design-only configuration: what the RUNNER's subprocesses get. No lock or pin
+# seam, so the runner's own canonical-lock refusal stays exactly as in production.
+DESIGN_ONLY_CFG = _cfg(_FIXTURE / "design-only.json")
+
+_spec = importlib.util.spec_from_file_location("_cpf2_inject_design", BOOTSTRAP)
+INJECT = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(INJECT)
+INJECT.apply(CPD, CPRCPT, json.loads(DESIGN_ONLY_CFG.read_text()))   # this process
+
+
+def install_python_shim(bindir: pathlib.Path, cfg: pathlib.Path = DESIGN_ONLY_CFG) -> None:
+    """Shadow `python3` on the runner's PATH with the design-only bootstrap."""
+    shim = bindir / "python3"
+    shim.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{BOOTSTRAP}" '
+                    f'"{cfg}" "$@"\n')
+    shim.chmod(0o755)
+
+
+def injected_cli(tmp: pathlib.Path, script: str, *args: str) -> subprocess.CompletedProcess:
+    """Run an eval CLI directly with the synthetic design constants AND the
+    fixture's lock and pin, so a refusal can only come from what the case tampered."""
+    cfg = _cfg(tmp / "inject-full.json", lock=tmp / "lock.json", pin=tmp / "pin.json")
+    return subprocess.run([sys.executable, str(BOOTSTRAP), str(cfg),
+                           str(REPO / "eval" / script), *args],
+                          capture_output=True, text=True)
+
 
 SRC = RUNNER.read_text(encoding="utf-8")
 CODE = "\n".join(l for l in SRC.splitlines() if not l.lstrip().startswith("#"))
@@ -167,19 +287,34 @@ def _live_override(var) -> bool:
     return r.returncode == REFUSED and var in r.stderr and SENTINEL not in (r.stdout + r.stderr)
 
 
+def _live_archive_override() -> bool:
+    """CLAUDE_AUDIT_ARCHIVE is refused by the DESIGN gate, not by the runner's
+    override lockout. In a live run the design gate is reached only after the
+    pinned executable, the registered probe base and the probe lock all match,
+    and live mode forbids redirecting any of them, so no portable fixture can
+    reach it through the runner. The earlier generic input gate answers first,
+    and its message names no variable: a diagnostic-ordering defect that is
+    still open, not a security hole.
+
+    So the portable assertion is split into the two properties that together
+    carry the guarantee: the live runner REFUSES without leaking the token, and
+    the design gate itself -- invoked exactly as the runner invokes it, in the
+    same live environment -- refuses and names the variable."""
+    v = "CLAUDE_AUDIT_ARCHIVE"
+    env = {k: val for k, val in os.environ.items() if k not in OVERRIDES}
+    env.pop("PROBE_TEST_MODE", None)
+    env[v] = "x"; env[TOKEN_VAR] = SENTINEL
+    r = subprocess.run(["bash", str(RUNNER)], capture_output=True, text=True, env=env)
+    d = subprocess.run([sys.executable, str(REPO / "eval" / "corrected_preflight_v2_design.py"),
+                        "verify"], capture_output=True, text=True, env=env)
+    return (r.returncode == REFUSED and SENTINEL not in (r.stdout + r.stderr)
+            and d.returncode != 0 and v in d.stderr
+            and SENTINEL not in (d.stdout + d.stderr))
+
+
 def _override_case(v: str):
-    def run() -> bool:
-        if v == "CLAUDE_AUDIT_ARCHIVE":
-            # This one is refused by the DESIGN gate, which runs after the
-            # generic input gate and needs registered probe bases plus the
-            # private design inputs to be reachable at all. Separately, the
-            # generic gate currently answers first and its message names no
-            # variable -- a diagnostic-ordering defect tracked in the design
-            # record, not a security hole: the runner still refuses and the
-            # token sentinel never leaks.
-            require_archive()
-        return _live_override(v)
-    return run
+    return _live_archive_override if v == "CLAUDE_AUDIT_ARCHIVE" \
+        else (lambda: _live_override(v))
 
 
 for _v in OVERRIDES:
@@ -249,8 +384,8 @@ exit {rc}
 
 
 def _env(tmp, stub_text=None, ver=None, token=True) -> dict:
-    require_archive()   # the runner consults the registered design inputs
     bindir = tmp / "bin"; bindir.mkdir(parents=True, exist_ok=True)
+    install_python_shim(bindir)   # synthetic design constants, nothing else
     s = bindir / "claude"
     s.write_text((stub_text or _stub()) % {"ver": ver or "9.9.9"})
     s.chmod(0o755)
@@ -276,6 +411,7 @@ def _env(tmp, stub_text=None, ver=None, token=True) -> dict:
     e = dict(os.environ)
     e["PATH"] = f"{bindir}:{e['PATH']}"
     e["PROBE_TEST_MODE"] = TEST_MODE
+    e["CLAUDE_AUDIT_ARCHIVE"] = str(SYN_ARCHIVE)   # honoured only under the token
     e["PROBE_PIN"] = str(tmp / "pin.json"); e["PROBE_LOCK"] = str(tmp / "lock.json")
     e["PROBE_BASE"] = str(tmp / "base")
     e["CPF2_RESULTS"] = str(tmp / "base" / "corrected-preflight-v2")
@@ -572,7 +708,6 @@ def _built(tmp):
     CPGATE.R._TEST_PIN_OVERRIDE = e["PROBE_PIN"]
     rp = res / CPRCPT.RECEIPT_NAME
     if not rp.exists() and (res / "attempt-002").is_dir():
-        require_archive()   # the writer consults the registered design inputs
         CPRCPT.write_receipt([res / "attempt-001", res / "attempt-002"], wt, rp)
         # the exact marker a successful live run writes
         (res / CPRCPT.COMPLETE_MARKER).write_text(CPRCPT.COMPLETE_TEXT)
@@ -707,21 +842,38 @@ case("SCORE the diagnostic classifier cannot substitute (it emits no verdict)",
 
 # ---------- design constants and drift ---------------------------------------
 
-def _design_constants_match() -> bool:
-    require_archive()      # compares against PRIVATE registered documents
-    return CPRCPT.check_design_constants(CPRCPT.design_identities()) == []
+# "DESIGN registered constants match the archive" compares PRIVATE documents
+# with their registered hashes. That authenticates evidence, not code, so it
+# lives in the private archive (tests/test_design_input_authenticity.py). Here the
+# same comparison runs against the synthetic archive and injected constants.
 
-
-case("DESIGN registered constants match the archive", _design_constants_match)
+case("INJECT the design gate and the receipt writer register the SAME private "
+     "constants (snapshot taken before injection)",
+     lambda: REGISTERED_DESIGN["derivation_record_sha256"]
+             == REGISTERED_RECEIPT["derivation_record_sha256"] == DERIVATION_SHA
+             and REGISTERED_DESIGN["amendment_3_sha256"]
+             == REGISTERED_RECEIPT["amendment_3_sha256"] == AMEND3_SHA)
+case("INJECT the synthetic inputs can never hash to the registered private constants",
+     lambda: SYN_EXPECTED["derivation_record_sha256"] != DERIVATION_SHA
+             and SYN_EXPECTED["amendment_3_sha256"] != AMEND3_SHA)
+case("INJECT only the two private-document constants are replaced",
+     lambda: {k for k in REGISTERED_DESIGN if CPD.EXPECTED[k] != REGISTERED_DESIGN[k]}
+             == {"derivation_record_sha256", "amendment_3_sha256"}
+             and CPRCPT.EXPECTED_PROFILE_SHA == PROFILE_SHA
+             and CPRCPT.EXPECTED_SOURCE_SHA == SOURCE_SHA
+             and CPRCPT.EXPECTED_PROMPT_SHA == PROMPT_SHA)
+case("DESIGN the synthetic design inputs satisfy the constants (positive control)",
+     lambda: CPRCPT.check_design_constants(CPRCPT.design_identities()) == [])
 
 for _k, _label in [("corrected_profile_sha256", "profile"),
                    ("source_production_profile_sha256", "source profile"),
                    ("derivation_record_sha256", "derivation record"),
                    ("amendment_3_sha256", "amendment 3")]:
+    # Exactly one drift, naming exactly the mutated key: without a clean
+    # baseline, "some drift was reported" passes whatever is mutated.
     case(f"DESIGN {_label} drift is detected",
-         (lambda k=_k: any(x.startswith("DESIGN_DRIFT") for x in
-                           CPRCPT.check_design_constants(
-                               {**CPRCPT.design_identities(), k: "f" * 64}))))
+         (lambda k=_k: (lambda d: len(d) == 1 and d[0].startswith(f"DESIGN_DRIFT: {k} "))(
+             CPRCPT.check_design_constants({**CPRCPT.design_identities(), k: "f" * 64}))))
 
 case("RUNTIME the pinned set is exactly the seven executable components",
      lambda: set(CPR.PINNED) == {
@@ -915,19 +1067,37 @@ case("TAMPER verifier evidence changed to exit 1 + manifest regenerated is REJEC
 
 # ---------- the writer cannot be talked into minting -------------------------
 
-def _direct_write(mutate) -> bool:
-    """Invoke the receipt writer directly on tampered attempts."""
+def _direct_write(mutate, judge, attempts=("attempt-001", "attempt-002")) -> bool:
+    """Invoke the receipt writer CLI directly, with the synthetic design constants
+    and the fixture's lock and pin injected. Without that, the CLI refuses on
+    design drift or on the canonical lock whatever the attempts contain, and a
+    tampering case would pass without testing the tampering. `judge` runs while
+    the temporary results still exist."""
     with tempfile.TemporaryDirectory() as td:
         tmp = pathlib.Path(td); res, wt = _built(tmp)
         (res / CPRCPT.RECEIPT_NAME).unlink()
         mutate(res)
         out = res / CPRCPT.RECEIPT_NAME
-        r = subprocess.run(
-            [sys.executable, str(REPO / "eval" / "corrected_preflight_v2_receipt.py"),
-             "write", "--attempts", str(res / "attempt-001"), str(res / "attempt-002"),
-             "--worktree", str(wt), "--out", str(out)],
-            capture_output=True, text=True)
-        return r.returncode != 0 and not out.exists()
+        r = injected_cli(tmp, "corrected_preflight_v2_receipt.py", "write",
+                         "--attempts", *[str(res / a) for a in attempts],
+                         "--worktree", str(wt), "--out", str(out))
+        return judge(r, out)
+
+
+def _direct_write_refused(mutate, attempts=("attempt-001", "attempt-002")) -> bool:
+    return _direct_write(mutate, lambda r, out: (
+        r.returncode != 0 and not out.exists()
+        and "DESIGN_" not in (r.stdout + r.stderr)), attempts)
+
+
+def _direct_write_mints() -> bool:
+    return _direct_write(lambda res: None, lambda r, out: (
+        r.returncode == 0 and out.is_file()
+        and CPRCPT.verify_receipt(out, out.parent.parent / "production") == []))
+
+
+case("WRITER the direct CLI mints from two untampered PASS attempts (positive "
+     "control: the refusals below are caused by the tampering)", _direct_write_mints)
 
 
 def _make_fail(a):
@@ -940,17 +1110,33 @@ def _make_fail(a):
 
 
 case("WRITER two FAIL attempts cannot mint a receipt",
-     lambda: _direct_write(lambda res: [_make_fail(res / n) for n in
-                                        ("attempt-001", "attempt-002")]))
+     lambda: _direct_write_refused(lambda res: [_make_fail(res / n) for n in
+                                                ("attempt-001", "attempt-002")]))
 case("WRITER one PASS plus one FAIL cannot mint a receipt",
-     lambda: _direct_write(lambda res: _make_fail(res / "attempt-002")))
+     lambda: _direct_write_refused(lambda res: _make_fail(res / "attempt-002")))
 case("WRITER the same directory passed twice cannot mint a receipt",
-     lambda: (lambda tmp: (lambda res_wt: subprocess.run(
-         [sys.executable, str(REPO / "eval" / "corrected_preflight_v2_receipt.py"), "write",
-          "--attempts", str(res_wt[0] / "attempt-001"), str(res_wt[0] / "attempt-001"),
-          "--worktree", str(res_wt[1]), "--out", str(res_wt[0] / CPRCPT.RECEIPT_NAME)],
-         capture_output=True, text=True).returncode != 0)(_built(tmp)))(
-             pathlib.Path(tempfile.mkdtemp())))
+     lambda: _direct_write_refused(lambda res: None,
+                                   attempts=("attempt-001", "attempt-001")))
+
+
+def _synthetic_receipt_cannot_open_production_gate() -> bool:
+    """The production gate CLI gets no bootstrap: it re-derives the REGISTERED
+    constants, so a receipt minted under synthetic ones is refused on design
+    drift whatever else is true."""
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td); res, wt = _built(tmp)
+        env = {k: v for k, v in os.environ.items() if k not in OVERRIDES}
+        env.pop("PROBE_TEST_MODE", None)
+        r = subprocess.run(
+            [sys.executable, str(REPO / "eval" / "corrected_preflight_v2_gate.py"), "check",
+             "--arm", "x1-baseline", "--preflight-worktree", str(wt),
+             "--arm-worktree", str(wt), "--results", str(res)],
+            capture_output=True, text=True, env=env)
+        return r.returncode == VOID and "DESIGN_DRIFT" in r.stdout
+
+
+case("INJECT a receipt minted under synthetic constants cannot open the "
+     "uninjected production gate CLI", _synthetic_receipt_cannot_open_production_gate)
 
 
 # ---------- nested schema ------------------------------------------------------
@@ -1058,13 +1244,12 @@ case("GATE one valid plus one malformed receipt LOCKS the gate", _gate_two_recei
 
 # ---------- pre-claim design gate ---------------------------------------------
 
-def _live_design_identities() -> bool:
-    require_archive()      # compares against PRIVATE registered documents
-    return CPD.verify()[0] == []
+# "DESIGN the live design identities match the registered constants" runs the
+# design gate against the REAL archive: evidence authentication, so it lives in
+# the private archive. Its generic half -- the gate verifies a complete archive
+# clean and refuses an absent or altered one -- is exercised below on synthetic
+# archives.
 
-
-case("DESIGN the live design identities match the registered constants",
-     _live_design_identities)
 case("DESIGN the runner verifies design identity BEFORE the claim",
      lambda: CODE.index("corrected_preflight_v2_design.py")
              < CODE.index('mkdir "$RESULTS/$CLAIM_NAME"'))
@@ -1072,32 +1257,52 @@ case("DESIGN the runner re-verifies after each call and before the receipt",
      lambda: CODE.count("corrected_preflight_v2_design.py") >= 3)
 
 
-def _design_drift_refused(target: str) -> bool:
-    """Drift in a registered design input must Refuse with zero calls, no claim."""
+def _fixture_repo(tmp: pathlib.Path) -> pathlib.Path:
+    """A disposable copy of everything the runner reads or hashes (eval/ and
+    scripts/). The runner's profile path is a constant under its own checkout, so
+    drifting a copy is the only way to drift it without touching a registered
+    file -- and a copy needs no restore step that an interruption could skip."""
+    repo = tmp / "fixture-repo"
+    for d in ("eval", "scripts"):
+        shutil.copytree(REPO / d, repo / d, symlinks=True,
+                        ignore=shutil.ignore_patterns("__pycache__"))
+    return repo
+
+
+def _design_drift_refused() -> bool:
+    """Corrected-profile drift must Refuse before the claim: zero calls, no
+    claim, and the refusal names that drift and nothing else."""
     with tempfile.TemporaryDirectory() as td:
         tmp = pathlib.Path(td); _wt(tmp)
         e = _env(tmp)
-        backup = pathlib.Path(target).read_bytes()
-        try:
-            pathlib.Path(target).write_bytes(backup + b"\n# drift\n")
-            r = _run(e, tmp)
-        finally:
-            pathlib.Path(target).write_bytes(backup)
-        return (r.returncode == REFUSED and not _atts(tmp)
-                and not (_res(tmp) / "CPF2-CLAIMED").exists())
+        repo = _fixture_repo(tmp)
+        install_python_shim(tmp / "bin", _cfg(tmp / "inject-fixture-repo.json",
+                                              eval_dir=repo / "eval"))
+        design = [str(tmp / "bin" / "python3"),
+                  str(repo / "eval" / "corrected_preflight_v2_design.py"), "verify"]
+        control = subprocess.run(design, capture_output=True, text=True, env=e)
+        profile = repo / "eval" / "profiles" / "corrected-preflight-v2.json"
+        profile.write_bytes(profile.read_bytes() + b"\n# drift\n")   # the COPY only
+        r = subprocess.run(["bash", str(repo / "eval" / "run_corrected_preflight_v2.sh")],
+                           capture_output=True, text=True, env=e, cwd=str(tmp))
+        return (control.returncode == 0                  # the copy was clean before
+                and r.returncode == REFUSED and not _atts(tmp)
+                and not (_res(tmp) / "CPF2-CLAIMED").exists()
+                and "DESIGN_DRIFT: corrected_profile_sha256" in r.stdout
+                and "DESIGN_ARCHIVE_UNAVAILABLE" not in r.stdout
+                and "derivation_record" not in r.stdout
+                and "amendment_3" not in r.stdout
+                and hashlib.sha256(PROFILE.read_bytes()).hexdigest() == PROFILE_SHA)
 
 
-case("DESIGN corrected-profile drift before the claim is REFUSED, zero calls",
-     lambda: _design_drift_refused(str(PROFILE)))
-def _design_with_synthetic_archive(make) -> bool:
-    """Drive corrected_preflight_v2_design.verify() against a SYNTHETIC archive.
-
-    The registered derivation record and amendment are private artifacts and are
-    not copied into this repository. What is portable — and what actually needs
-    testing — is the fail-closed logic: a required design input that is absent,
-    or present with the wrong bytes, must be refused. Both are reproducible with
-    temporary files, so no private document is needed.
-    """
+case("DESIGN corrected-profile drift before the claim is REFUSED, zero calls "
+     "(drift applied to a disposable fixture repo, never the registered profile)",
+     _design_drift_refused)
+def _design_reasons_on(make) -> list[str]:
+    """Run corrected_preflight_v2_design.verify() against a SYNTHETIC archive,
+    under the injected constants. No private document is needed: what needs
+    testing is that a complete archive verifies clean and that an absent or
+    altered design input is refused, with the right reason."""
     import corrected_preflight_v2_design as D
     with tempfile.TemporaryDirectory() as d:
         fake = pathlib.Path(d)
@@ -1107,10 +1312,16 @@ def _design_with_synthetic_archive(make) -> bool:
         os.environ["PROBE_TEST_MODE"] = D.TEST_MODE_TOKEN
         try:
             reasons, _ = D.verify()
-            return bool(reasons)
+            return reasons
         finally:
             os.environ.clear()
             os.environ.update(env_backup)
+
+
+def _design_with_synthetic_archive(make, want: set[str]) -> bool:
+    """Refused, and ONLY for the expected reason classes."""
+    reasons = _design_reasons_on(make)
+    return bool(reasons) and {r.split(":")[0] for r in reasons} == want
 
 
 def _mk_empty(root: pathlib.Path) -> None:
@@ -1128,10 +1339,26 @@ def _mk_wrong_bytes(root: pathlib.Path) -> None:
     (a / "2026-08-28_execution-amendment-3-corrected-preflight-v2-profile.md").write_text("x\n")
 
 
+case("DESIGN a complete synthetic archive verifies clean (positive control)",
+     lambda: _design_reasons_on(write_synthetic_archive) == [])
 case("DESIGN an ABSENT required design input is refused (synthetic archive)",
-     lambda: _design_with_synthetic_archive(_mk_empty))
+     lambda: _design_with_synthetic_archive(
+         _mk_empty, {"DESIGN_ARCHIVE_UNAVAILABLE", "DESIGN_DRIFT"}))
 case("DESIGN a design input with the WRONG BYTES is refused (synthetic archive)",
-     lambda: _design_with_synthetic_archive(_mk_wrong_bytes))
+     lambda: _design_with_synthetic_archive(
+         _mk_wrong_bytes, {"DESIGN_DRIFT", "DESIGN_PARITY"}))
+
+
+def _one_input_absent(key: str):
+    def make(root: pathlib.Path) -> None:
+        write_synthetic_archive(root); (root / REL[key]).unlink()
+    return make
+
+
+for _key in ("design_input", "derivation_record", "amendment_3"):
+    case(f"DESIGN only the {_key} absent is refused, naming it (synthetic archive)",
+         (lambda k=_key: any(r.startswith(f"DESIGN_ARCHIVE_UNAVAILABLE: {k} ")
+                             for r in _design_reasons_on(_one_input_absent(k)))))
 
 
 def _archive_override_refused() -> bool:
@@ -1193,7 +1420,6 @@ def _writer_refuses_third() -> bool:
         (res / CPRCPT.RECEIPT_NAME).unlink()
         (res / "attempt-003").mkdir()
         try:
-            require_archive()
             CPRCPT.write_receipt([res / "attempt-001", res / "attempt-002"], wt,
                                  res / CPRCPT.RECEIPT_NAME)
             return False
@@ -1836,25 +2062,21 @@ case("VOIDREC an incomplete post-receipt outcome keeps the gate LOCKED while the
 def main() -> int:
     width = max(len(n) for n, _ in CASES)
     failed = 0
-    print(f"{len(CASES)} static + stub cases — NO model request, NO network call\n")
-    skipped = 0
+    print(f"{len(CASES)} static + stub cases — NO model request, NO network call")
+    print("design inputs: SYNTHETIC archive with injected constants; no outcome "
+          "depends on whether the private archive exists\n")
+    # No SKIP outcome exists: every case runs on synthetic fixtures. A case that
+    # cannot run has failed.
     for name, fn in CASES:
         try:
             ok = bool(fn())
             status = "PASS" if ok else "FAIL"
-        except ArchiveUnavailable:
-            status, ok = "SKIP", True          # not a pass and not a failure
-            skipped += 1
         except Exception as exc:
             ok, status = False, "FAIL"
             name = f"{name}  [raised {type(exc).__name__}: {exc}]"
         print(f"  {status}  {name:<{width}}")
         failed += not ok
-    ran = len(CASES) - skipped
-    print(f"\n{ran - failed}/{ran} executable cases behaved as specified")
-    if skipped:
-        print(f"{skipped} case(s) SKIPPED: they require the private design inputs, "
-              f"which are absent here. A SKIP is neither a pass nor a failure.")
+    print(f"\n{len(CASES) - failed}/{len(CASES)} cases behaved as specified, 0 skipped")
     return 1 if failed else 0
 
 
