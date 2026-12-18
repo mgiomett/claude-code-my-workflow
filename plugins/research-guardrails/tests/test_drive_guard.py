@@ -398,9 +398,9 @@ class Shell(Base):
 BLOCK = ("deny", "ask")
 
 
-class Adversarial(Base):
-    """Regression cases from the independent adversarial test (2026-11-26).
-    Numbers refer to the findings in that report."""
+class AdversarialFixture(Base):
+    """Synthetic-home extras and helpers shared by the adversarial regression
+    classes. It defines no tests, so subclasses don't re-run inherited ones."""
 
     def setUp(self):
         super().setUp()
@@ -430,6 +430,11 @@ class Adversarial(Base):
             got = self.sh(cmd, cwd=cwd, mode=mode)
             ok = got in want if isinstance(want, tuple) else got == want
             self.assertTrue(ok, "%s: got %r, want %r  [%s]" % (label, got, want, cmd))
+
+
+class Adversarial(AdversarialFixture):
+    """Regression cases from the independent adversarial test (2026-11-26).
+    Numbers refer to the findings in that report."""
 
     def test_heredoc_redirects_and_line_continuations(self):              # 1, 2, 5, 16
         P, bt = self.proj, self.bt
@@ -602,7 +607,7 @@ class Adversarial(Base):
         self.assertLess(time.time() - t0, 20)
 
 
-class Adversarial2(Adversarial):
+class Adversarial2(AdversarialFixture):
     """Regression cases from the second adversarial pass (2026-12-01); numbers refer
     to .work/drive-guard/adversarial-2/REPORT.md."""
 
@@ -766,6 +771,108 @@ class Adversarial2(Adversarial):
         self.fresh()
         self.sh("tar -xzf ~/Dropbox/E-invoicing/sub/a.tgz", cwd=P)
         self.assertEqual(self.dialog.calls, [], "reading an archive never opens the folder dialog")
+
+
+class ConfigDirCheck(AdversarialFixture):
+    """CLAUDE_CONFIG_DIR (2026-12-18): a read-only search for the name is allowed;
+    setting, exporting, unsetting or otherwise using it stays refused, and every
+    other check still applies to the search."""
+
+    def test_read_only_searches_allowed(self):
+        P = self.proj
+        self.check([
+            ("grep -n", "grep -n CLAUDE_CONFIG_DIR eval/run_corrected_preflight_v2.sh", P, None, None,
+             "default"),
+            ("grep -rn quoted", 'grep -rn "CLAUDE_CONFIG_DIR" eval/', P, None, None, "default"),
+            ("rg glob", "rg CLAUDE_CONFIG_DIR -g '*.sh'", P, None, None, "default"),
+            ("rg assignment literal", "rg -n 'CLAUDE_CONFIG_DIR=' eval", P, None, None, "default"),
+            ("grep -e", "grep -n -e CLAUDE_CONFIG_DIR eval/run_diagnostic_tranche1.sh", P, None, None,
+             "default"),
+            ("pipeline", "grep -c CLAUDE_CONFIG_DIR eval/*.sh | sort -t: -k2 -n", P, None, None,
+             "default"),
+            ("compound", "grep -n CLAUDE_CONFIG_DIR eval/SETTINGS.md && echo found || echo none", P,
+             None, None, "default"),
+            ("xargs grep", "find eval -name '*.sh' | xargs grep -n CLAUDE_CONFIG_DIR", P, None, None,
+             "default"),
+            ("process substitutions", "diff <(grep CLAUDE_CONFIG_DIR a.sh) <(grep CLAUDE_CONFIG_DIR b.sh)",
+             P, None, None, "default"),
+            ("print value", 'echo "$CLAUDE_CONFIG_DIR"', P, None, None, "default"),
+            ("print with default", 'echo "${CLAUDE_CONFIG_DIR:-unset}"', P, None, None, "default"),
+            ("printenv", "printenv CLAUDE_CONFIG_DIR", P, None, None, "default"),
+            ("comment only", "make # CLAUDE_CONFIG_DIR=/tmp/x is only a comment", P, None, None,
+             "default"),
+        ])
+        self.fresh()
+        self.assertIsNone(self.sh("grep -rn CLAUDE_CONFIG_DIR . | head -20", cwd=self.sub))
+        self.assertEqual(self.dialog.calls, [], "a read-only search in an unapproved folder: no dialog")
+
+    def test_configuration_overrides_refused(self):
+        P = self.proj
+        cases = [
+            "CLAUDE_CONFIG_DIR=/tmp/c claude -p hi",
+            "export CLAUDE_CONFIG_DIR=/tmp/c; claude -p hi",
+            "export CLAUDE_CONFIG_DIR",
+            "declare -x CLAUDE_CONFIG_DIR=/tmp/c",
+            "env CLAUDE_CONFIG_DIR=/tmp/c claude",
+            "env -u CLAUDE_CONFIG_DIR claude -p hi",
+            "unset CLAUDE_CONFIG_DIR",
+            "CLAUDE_CONFIG_DIR=/tmp/c grep -n foo f",
+            'cd "$CLAUDE_CONFIG_DIR" && ls',
+            "bash -c 'export CLAUDE_CONFIG_DIR=/tmp/c; claude -p hi'",
+            "python3 -c 'import os; os.environ[\"CLAUDE_CONFIG_DIR\"] = \"/tmp/c\"'",
+            "echo $(CLAUDE_CONFIG_DIR=/tmp/c claude -p hi)",
+            "cat <<'EOF' | sh\nexport CLAUDE_CONFIG_DIR=/tmp/c\nEOF",
+            "echo 'CLAUDE_CONFIG_DIR=/tmp/c claude -p hi' | sh",
+            "grep -h CLAUDE_CONFIG_DIR notes.txt | bash",
+            "grep -h CLAUDE_CONFIG_DIR notes.txt | python3",
+            "grep -o 'CLAUDE_CONFIG_DIR=[^ ]*' f | xargs -I{} env {} claude -p hi",
+            'eval "$(grep CLAUDE_CONFIG_DIR f)"',
+            "source <(grep CLAUDE_CONFIG_DIR f)",
+            "bash <(grep CLAUDE_CONFIG_DIR f)",
+            "grep --filter='sh:x' CLAUDE_CONFIG_DIR f",   # not read-only: no exemption
+            "rg --pre ./x.sh CLAUDE_CONFIG_DIR .",
+            "echo $((CLAUDE_CONFIG_DIR=1))",               # assignments inside a read-only
+            "echo ${CLAUDE_CONFIG_DIR:=/tmp/c}",           # command's arguments
+            ": ${CLAUDE_CONFIG_DIR=/tmp/c}",
+            "printf -v CLAUDE_CONFIG_DIR %s /tmp/c",
+            "read -r CLAUDE_CONFIG_DIR <<< /tmp/c",
+        ]
+        self.check([(c, c, P, "deny", None, "default") for c in cases])
+
+    def test_compound_commands(self):
+        P = self.proj
+        self.check([
+            ("search then override", "grep -n CLAUDE_CONFIG_DIR f && CLAUDE_CONFIG_DIR=/tmp/c claude",
+             P, "deny", None, "default"),
+            ("unrelated then export", "grep -n foo f; export CLAUDE_CONFIG_DIR=/tmp/c", P, "deny", None,
+             "default"),
+            ("search then claude --settings", "grep -n CLAUDE_CONFIG_DIR f; claude --settings x.json -p hi",
+             P, "deny", None, "default"),
+            ("search then disableAllHooks", "grep -n CLAUDE_CONFIG_DIR f; echo disableAllHooks", P, "deny",
+             None, "default"),
+            ("two searches", "grep -n CLAUDE_CONFIG_DIR a.sh; rg CLAUDE_CONFIG_DIR b.sh", P, None, None,
+             "default"),
+        ])
+
+    def test_protected_destinations_still_checked(self):
+        P = self.proj
+        self.check([
+            ("into user settings", "grep -n CLAUDE_CONFIG_DIR f > ~/.claude/settings.json", P, "deny",
+             None, "default"),
+            ("guard files", "grep -rn CLAUDE_CONFIG_DIR ~/.claude/guardrails", P, "deny", None, "default"),
+            ("into the config dir", 'grep -n CLAUDE_CONFIG_DIR f > "$CLAUDE_CONFIG_DIR/settings.json"', P,
+             "deny", None, "default"),
+            ("into ~/Library", "grep -n CLAUDE_CONFIG_DIR f > ~/Library/LaunchAgents/x.plist", P, "deny",
+             None, "default"),
+        ])
+        # a search whose output goes to an unapproved cloud folder still needs the dialog
+        self.fresh()
+        self.assertEqual(self.sh("rg CLAUDE_CONFIG_DIR eval > ~/Dropbox/E-invoicing/sub/hits.txt", cwd=P),
+                         "deny")
+        self.assertEqual(len(self.dialog.calls), 1)
+        self.fresh()
+        self.assertEqual(self.sh("grep -n CLAUDE_CONFIG_DIR f > hits.txt", cwd=self.sub), "deny")
+        self.assertEqual(len(self.dialog.calls), 1, "redirect in an unapproved folder: dialog")
 
 
 def _hold_lock(path, seconds):

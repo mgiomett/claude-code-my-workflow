@@ -628,6 +628,35 @@ class _Scan:
         self.stdin_texts = []     # heredoc bodies and here-strings
         self.allwords = []
         self.complex = False
+        # CLAUDE_CONFIG_DIR: every parsed occurrence, and those that are only a plain
+        # argument of a read-only command (a search for the name, echo $VAR, ...)
+        self.cfg_total = 0
+        self.cfg_inert = 0
+        self.exec_input = False   # xargs / eval / source run text the guard can't see
+
+
+_CFG_NAME = "claude_config_dir"
+# Interpreters that read their program from stdin when given no script (python3, ...).
+_INTERPRETER_RE = re.compile(r"python[\d.]*|node|ruby|perl|Rscript|R|osascript|php|lua|julia")
+
+
+def _cfg_count(text: str, inert: bool = False) -> int:
+    """Occurrences of CLAUDE_CONFIG_DIR (any case) outside $(...) and `...`, which
+    are scanned as commands of their own.
+    inert=False counts every occurrence, including inside $((...)) arithmetic.
+    inert=True counts only those that can't assign: never arithmetic, never
+    ${CLAUDE_CONFIG_DIR:=x} / ${CLAUDE_CONFIG_DIR=x}."""
+    low = _strip_subs(text).casefold()
+    n = low.count(_CFG_NAME)
+    if inert:
+        return n - len(re.findall(r"\$\{" + _CFG_NAME + r":?=", low))
+    lt = text.casefold()                     # _strip_subs dropped $((...)) too
+    i = lt.find("$((")
+    while i >= 0:
+        e = _balanced(lt, i + 1, "(", ")")
+        n += lt[i:e].count(_CFG_NAME)
+        i = lt.find("$((", e)
+    return n
 
 
 def git_subcommand(plain):
@@ -1183,9 +1212,8 @@ class Guard:
                 or "drive-approvals.json" in low or "/.claude/guardrails" in low:
             return Decision("deny", "Blocked by drive-guard: commands may not touch the user "
                                     "settings file or the guard's own files.")
-        if "claude_config_dir" in low:
-            return Decision("deny", "Blocked by drive-guard: starting Claude Code with another "
-                                    "config folder is not allowed from a session.")
+        # CLAUDE_CONFIG_DIR is checked structurally in decide_shell (_config_dir_refusal),
+        # so that a read-only search for the name is not refused.
         for seg in re.split(r"[;&|\n]", low):              # linear, token by token
             toks = seg.split()
             if any(t.startswith(("--bare", "--settings", "--setting-sources")) for t in toks) \
@@ -1486,6 +1514,7 @@ class Guard:
     def _scan(self, text, st, cands, variables, depth):
         if depth > 4:
             st.blobs.append((text, "code"))
+            st.cfg_total += _cfg_count(text)
             return
         tokens, bodies, subs = lex(text)
         st.stdin_texts.extend(bodies)
@@ -1528,6 +1557,8 @@ class Guard:
             words.append(a)
             j += 1
         st.allwords.extend(words + redir_w)
+        st.cfg_total += sum(_cfg_count(w) for w in words + redir_w) + \
+            sum(_cfg_count(t) for t in texts)
 
         def feed(cmd_name):
             if cmd_name not in DATA_SINKS:
@@ -1589,6 +1620,17 @@ class Guard:
         name = os.path.basename(words[0])
         plain = words[1:]
         feed(name)
+        cmd_readonly = name not in ("cd", "pushd", "chdir", "popd") and \
+            self._is_readonly(name, plain)
+        first_operand = next((a for a in plain if a == "-" or not a.startswith("-")), None)
+        if name in ("eval", "source", ".") or (under_xargs and not cmd_readonly) or (
+                _INTERPRETER_RE.fullmatch(name) and first_operand in (None, "-")
+                and not any(a in CODE_FLAGS for a in plain)):
+            st.exec_input = True        # runs text from stdin or from other commands
+        if cmd_readonly and not (name == "printf" and any(a.startswith("-v") for a in plain)):
+            # arguments of a read-only command can't change the environment
+            # (printf -v assigns a variable, so it is not counted here)
+            st.cfg_inert += sum(_cfg_count(w, inert=True) for w in plain)
         if name == "echo":
             st.stdin_texts.append(" ".join(a for a in plain if not re.fullmatch(r"-[neE]+", a)))
         elif name == "printf":                          # in case it is piped into a shell
@@ -1890,6 +1932,21 @@ class Guard:
                 continue
             st.blobs.append((_strip_subs(w), "code" if is_code else "word"))
 
+    @staticmethod
+    def _config_dir_refusal(st):
+        """Refuse anything that could set, export, unset or otherwise use
+        CLAUDE_CONFIG_DIR. A mention is allowed only as a plain argument of a
+        read-only command (searching for the name, printing it), and only when
+        nothing in the command executes text the guard can't see (a shell
+        reading stdin, xargs, eval, source). Every other check still applies."""
+        if not st.cfg_total:
+            return None
+        if st.cfg_total > st.cfg_inert or st.stdin_shell or st.exec_input:
+            return Decision("deny", "Blocked by drive-guard: changing or using Claude Code's "
+                                    "config folder (CLAUDE_CONFIG_DIR) is not allowed from a "
+                                    "session. A read-only search for the name is fine.")
+        return None
+
     def decide_shell(self, command: str, cwd: str, mode: str, session_id: str):
         command = command.replace("\x00", "")
         g = self.global_text_checks(command, is_shell=True)
@@ -1905,6 +1962,9 @@ class Guard:
             for t in list(st.stdin_texts):
                 self._scan(t, st, [cwd], {}, 1)
         g = self.global_text_checks(" ".join(st.allwords), is_shell=True)
+        if g:
+            return g
+        g = self._config_dir_refusal(st)
         if g:
             return g
         if st.xargs:
